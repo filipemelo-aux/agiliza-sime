@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { Plus, Trash2 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/lib/notice";
@@ -21,14 +21,14 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved }: Prop
   const [categoria, setCategoria] = useState("");
   const [unidade, setUnidade] = useState("UN");
   const [minimo, setMinimo] = useState("");
-  const [apelidos, setApelidos] = useState("");
+  const [apelidos, setApelidos] = useState<string[]>([""]);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setDescricao(product?.descricao || ""); setCodigo(product?.codigo || ""); setCategoria(product?.categoria || "");
     setUnidade(product?.unidade || "UN"); setMinimo(product?.estoque_minimo ? String(product.estoque_minimo) : "");
-    setApelidos((product?.apelidos || []).join("\n"));
+    setApelidos(product?.apelidos?.length ? [...product.apelidos] : [""]);
   }, [open, product]);
 
   const save = async () => {
@@ -39,7 +39,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved }: Prop
     const payload: any = {
       descricao: desc, chave: stockKey(desc), categoria,
       unidade: unidade.trim().toUpperCase() || "UN", estoque_minimo: Number(minimo.replace(",", ".")) || 0,
-      apelidos: apelidos.split("\n").map((a) => a.trim()).filter(Boolean),
+      apelidos: [...new Set(apelidos.map((a) => a.trim()).filter(Boolean))],
     };
     const res = product
       ? await supabase.from("stock_items").update(payload).eq("id", product.id).select("id").single()
@@ -86,8 +86,22 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved }: Prop
             </div>
           </div>
           <div>
-            <Label className="text-xs">Outros nomes (um por linha)</Label>
-            <Textarea rows={3} value={apelidos} onChange={(e) => setApelidos(e.target.value)} placeholder="Como os fornecedores escrevem esta peça nas notas" />
+            <Label className="text-xs">Outros nomes</Label>
+            <div className="space-y-1.5">
+              {apelidos.map((a, i) => (
+                <div key={i} className="flex gap-1.5">
+                  <Input className="h-8 text-xs" value={a} aria-label={`Outro nome ${i + 1}`} placeholder="Como o fornecedor escreve esta peça na nota"
+                    onChange={(e) => setApelidos((p) => p.map((x, j) => (j === i ? e.target.value : x)))} />
+                  {i === apelidos.length - 1 ? (
+                    <Button type="button" variant="outline" size="icon" className="h-8 w-8 shrink-0" aria-label="Adicionar outro nome" title="Adicionar outro nome"
+                      onClick={() => setApelidos((p) => [...p, ""])}><Plus className="h-3.5 w-3.5" /></Button>
+                  ) : (
+                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label="Remover outro nome" title="Remover"
+                      onClick={() => setApelidos((p) => p.filter((_, j) => j !== i))}><Trash2 className="h-3.5 w-3.5 text-destructive" /></Button>
+                  )}
+                </div>
+              ))}
+            </div>
             <p className="text-[10px] text-muted-foreground mt-1">Ao lançar uma conta a pagar, notas com qualquer um desses nomes entram nesta peça. Nomes novos vinculados nas contas são aprendidos aqui.</p>
           </div>
         </div>
