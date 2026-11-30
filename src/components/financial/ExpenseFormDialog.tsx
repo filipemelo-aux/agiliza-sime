@@ -16,6 +16,7 @@ import { isInformalSupplierAccount } from "@/lib/personSimplified";
 import { MaintenanceFields, type MaintenanceItem } from "./MaintenanceFields";
 import { toast } from "@/lib/notice";
 import { Switch } from "@/components/ui/switch";
+import { matchCatalogItem, type CatalogItem } from "@/lib/stock/catalogMatch";
 import { Upload, FileText, Trash2, Fuel, Wrench, ChevronDown, ChevronUp, Plus, Minus, FolderTree, CalendarDays, Paperclip, UserPlus, Check, ChevronsUpDown, Printer, Split, Package, Building2 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -189,6 +190,20 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
   const [xmlOriginal, setXmlOriginal] = useState<string | null>(null);
   const [documentoImportado, setDocumentoImportado] = useState(false);
   const [itensNota, setItensNota] = useState<NfeItem[]>([]);
+  // Cadastro de Peças e Produtos: identifica automaticamente as peças marcadas para o estoque
+  const [catalog, setCatalog] = useState<CatalogItem[]>([]);
+  const needsCatalog = open && itensNota.some(i => i.estoque);
+  useEffect(() => {
+    if (!needsCatalog || catalog.length) return;
+    supabase.from("stock_items").select("id, descricao, codigo, apelidos, unidade").eq("ativo", true).order("descricao")
+      .then(({ data }) => setCatalog((data as any) || []));
+  }, [needsCatalog, catalog.length]);
+  useEffect(() => {
+    if (!catalog.length) return;
+    if (!itensNota.some(i => i.estoque && i.stock_item_id === undefined)) return;
+    setItensNota(prev => prev.map(i => i.estoque && i.stock_item_id === undefined
+      ? { ...i, stock_item_id: matchCatalogItem(i.descricao, i.codigo, catalog)?.id ?? null } : i));
+  }, [catalog, itensNota]);
   const [inputMode, setInputMode] = useState<"manual" | "xml">("manual");
 
   // Installments (parcelas)
@@ -431,6 +446,8 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
         valor_unitario: Number(d.valor_unitario), valor_total: Number(d.valor_total),
         ncm: d.ncm || "", cfop: d.cfop || "", unidade: d.unidade || "",
         estoque: !!(d as any).destinado_estoque,
+        codigo: (d as any).codigo || undefined,
+        stock_item_id: (d as any).stock_item_id ?? undefined,
       })));
     }
   };
@@ -989,6 +1006,8 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
         valor_unitario: item.valor_unitario, valor_total: item.valor_total,
         ncm: item.ncm || null, cfop: item.cfop || null, unidade: item.unidade || null,
         destinado_estoque: !!item.estoque,
+        codigo: item.codigo || null,
+        stock_item_id: item.estoque ? (item.stock_item_id || null) : null,
       })));
     }
 
@@ -1545,7 +1564,21 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
                           <TableBody>
                             {itensNota.map((item, idx) => (
                               <TableRow key={idx}>
-                                <TableCell className="text-[11px] truncate">{item.descricao}</TableCell>
+                                <TableCell className="text-[11px] max-w-[260px]">
+                                  <div className="truncate" title={item.descricao}>{item.descricao}</div>
+                                  {item.estoque && (
+                                    <Select value={item.stock_item_id || "__novo"}
+                                      onValueChange={(v) => setItensNota(prev => prev.map((it, i) => i === idx ? { ...it, stock_item_id: v === "__novo" ? null : v } : it))}>
+                                      <SelectTrigger className="h-6 mt-0.5 text-[10px]" aria-label="Peça do cadastro">
+                                        <SelectValue />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        <SelectItem value="__novo" className="text-xs">+ Cadastrar como nova peça</SelectItem>
+                                        {catalog.map(c => <SelectItem key={c.id} value={c.id} className="text-xs">{c.codigo ? `${c.codigo} — ` : ""}{c.descricao}</SelectItem>)}
+                                      </SelectContent>
+                                    </Select>
+                                  )}
+                                </TableCell>
                                 <TableCell className="text-[11px] text-right">{item.quantidade}</TableCell>
                                 <TableCell className="text-[11px] text-right font-mono">{formatCurrency(item.valor_unitario)}</TableCell>
                                 <TableCell className="text-[11px] text-right font-mono">{formatCurrency(item.valor_total)}</TableCell>
@@ -1553,7 +1586,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
                                   <Button type="button" variant={item.estoque ? "default" : "outline"} size="icon" className="h-6 w-6"
                                     aria-label={item.estoque ? "Item vai para o estoque" : "Enviar item para o estoque"} aria-pressed={!!item.estoque}
                                     title={item.estoque ? "Vai para o estoque — clique para desmarcar" : "Marcar para entrar no estoque"}
-                                    onClick={() => setItensNota(prev => prev.map((it, i) => i === idx ? { ...it, estoque: !it.estoque } : it))}>
+                                    onClick={() => setItensNota(prev => prev.map((it, i) => i === idx ? { ...it, estoque: !it.estoque, stock_item_id: undefined } : it))}>
                                     <Package className="h-3.5 w-3.5" />
                                   </Button>
                                 </TableCell>

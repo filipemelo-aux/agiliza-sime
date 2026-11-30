@@ -2440,6 +2440,7 @@ export type Database = {
       expense_items: {
         Row: {
           cfop: string | null
+          codigo: string | null
           created_at: string
           descricao: string
           destinado_estoque: boolean
@@ -2447,6 +2448,7 @@ export type Database = {
           id: string
           ncm: string | null
           quantidade: number
+          stock_item_id: string | null
           tenant_id: string
           unidade: string | null
           valor_total: number
@@ -2454,6 +2456,7 @@ export type Database = {
         }
         Insert: {
           cfop?: string | null
+          codigo?: string | null
           created_at?: string
           descricao: string
           destinado_estoque?: boolean
@@ -2461,6 +2464,7 @@ export type Database = {
           id?: string
           ncm?: string | null
           quantidade?: number
+          stock_item_id?: string | null
           tenant_id?: string
           unidade?: string | null
           valor_total?: number
@@ -2468,6 +2472,7 @@ export type Database = {
         }
         Update: {
           cfop?: string | null
+          codigo?: string | null
           created_at?: string
           descricao?: string
           destinado_estoque?: boolean
@@ -2475,6 +2480,7 @@ export type Database = {
           id?: string
           ncm?: string | null
           quantidade?: number
+          stock_item_id?: string | null
           tenant_id?: string
           unidade?: string | null
           valor_total?: number
@@ -2486,6 +2492,13 @@ export type Database = {
             columns: ["expense_id"]
             isOneToOne: false
             referencedRelation: "expenses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expense_items_stock_item_id_fkey"
+            columns: ["stock_item_id"]
+            isOneToOne: false
+            referencedRelation: "stock_items"
             referencedColumns: ["id"]
           },
           {
@@ -5725,8 +5738,11 @@ export type Database = {
       }
       stock_items: {
         Row: {
+          apelidos: string[]
           ativo: boolean
+          categoria: string
           chave: string
+          codigo: string | null
           created_at: string
           descricao: string
           estoque_minimo: number
@@ -5736,8 +5752,11 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          apelidos?: string[]
           ativo?: boolean
+          categoria?: string
           chave: string
+          codigo?: string | null
           created_at?: string
           descricao: string
           estoque_minimo?: number
@@ -5747,8 +5766,11 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          apelidos?: string[]
           ativo?: boolean
+          categoria?: string
           chave?: string
+          codigo?: string | null
           created_at?: string
           descricao?: string
           estoque_minimo?: number
@@ -6773,6 +6795,10 @@ export type Database = {
         Returns: string
       }
       fn_stock_chave: { Args: { _desc: string }; Returns: string }
+      fn_stock_match_item: {
+        Args: { _codigo: string; _desc: string; _tenant: string }
+        Returns: string
+      }
       fn_strip_accents: { Args: { _t: string }; Returns: string }
       fn_title_case: { Args: { _t: string }; Returns: string }
       get_my_masked_documents: {

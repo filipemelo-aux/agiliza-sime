@@ -18,6 +18,10 @@ export interface NfeItem {
   unidade: string;
   /** Item marcado para entrar no estoque ao salvar a despesa */
   estoque?: boolean;
+  /** Código do produto na nota (cProd) */
+  codigo?: string;
+  /** Peça do cadastro vinculada; null = criar cadastro novo; undefined = ainda não identificada */
+  stock_item_id?: string | null;
 }
 
 export interface NfeDuplicata {
@@ -176,6 +180,7 @@ export function parseNfeXml(xmlString: string): NfeData {
 
     itens.push({
       descricao: getTextContent(prod, "xProd"),
+      codigo: getTextContent(prod, "cProd") || undefined,
       quantidade: qtd,
       valor_unitario: qtd ? Number((custoFinal / qtd).toFixed(4)) : custoFinal,
       valor_total: custoFinal,

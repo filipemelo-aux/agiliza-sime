@@ -435,6 +435,13 @@
       "when": 1796048795311,
       "tag": "0061_create_stock",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1796050115845,
+      "tag": "0062_stock_product_catalog",
+      "breakpoints": true
     }
   ]
 }
