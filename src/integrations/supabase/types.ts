@@ -6799,6 +6799,7 @@ export type Database = {
         Args: { _codigo: string; _desc: string; _tenant: string }
         Returns: string
       }
+      fn_stock_prefixo: { Args: { _cat: string }; Returns: string }
       fn_strip_accents: { Args: { _t: string }; Returns: string }
       fn_title_case: { Args: { _t: string }; Returns: string }
       get_my_masked_documents: {

@@ -18,7 +18,7 @@ interface Props { open: boolean; onOpenChange: (o: boolean) => void; product: Pr
 export function ProductFormDialog({ open, onOpenChange, product, onSaved }: Props) {
   const [descricao, setDescricao] = useState("");
   const [codigo, setCodigo] = useState("");
-  const [categoria, setCategoria] = useState("Peça");
+  const [categoria, setCategoria] = useState("");
   const [unidade, setUnidade] = useState("UN");
   const [minimo, setMinimo] = useState("");
   const [apelidos, setApelidos] = useState("");
@@ -26,7 +26,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved }: Prop
 
   useEffect(() => {
     if (!open) return;
-    setDescricao(product?.descricao || ""); setCodigo(product?.codigo || ""); setCategoria(product?.categoria || "Peça");
+    setDescricao(product?.descricao || ""); setCodigo(product?.codigo || ""); setCategoria(product?.categoria || "");
     setUnidade(product?.unidade || "UN"); setMinimo(product?.estoque_minimo ? String(product.estoque_minimo) : "");
     setApelidos((product?.apelidos || []).join("\n"));
   }, [open, product]);
@@ -34,9 +34,10 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved }: Prop
   const save = async () => {
     const desc = descricao.trim();
     if (!desc) return void toast.error("Informe a descrição");
+    if (!categoria) return void toast.error("Selecione a categoria");
     setSaving(true);
     const payload: any = {
-      descricao: desc, chave: stockKey(desc), codigo: codigo.trim().toUpperCase() || null, categoria,
+      descricao: desc, chave: stockKey(desc), categoria,
       unidade: unidade.trim().toUpperCase() || "UN", estoque_minimo: Number(minimo.replace(",", ".")) || 0,
       apelidos: apelidos.split("\n").map((a) => a.trim()).filter(Boolean),
     };
@@ -64,12 +65,12 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved }: Prop
           <div className="grid grid-cols-2 gap-2">
             <div>
               <Label className="text-xs">Código de referência</Label>
-              <Input className="h-9" placeholder="Ex.: PSL 55" value={codigo} onChange={(e) => setCodigo(e.target.value)} />
+              <Input className="h-9 bg-muted" readOnly value={codigo} placeholder="Gerado pela categoria ao salvar" aria-label="Código de referência" />
             </div>
             <div>
-              <Label className="text-xs">Categoria</Label>
+              <Label className="text-xs">Categoria *</Label>
               <Select value={categoria} onValueChange={setCategoria}>
-                <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-9" aria-label="Categoria"><SelectValue placeholder="Selecione" /></SelectTrigger>
                 <SelectContent>{CATEGORIAS.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
               </Select>
             </div>
@@ -87,7 +88,7 @@ export function ProductFormDialog({ open, onOpenChange, product, onSaved }: Prop
           <div>
             <Label className="text-xs">Outros nomes (um por linha)</Label>
             <Textarea rows={3} value={apelidos} onChange={(e) => setApelidos(e.target.value)} placeholder="Como os fornecedores escrevem esta peça nas notas" />
-            <p className="text-[10px] text-muted-foreground mt-1">Ao lançar uma conta a pagar, notas com qualquer um desses nomes ou com o código entram nesta peça. Nomes novos vinculados nas contas são aprendidos aqui.</p>
+            <p className="text-[10px] text-muted-foreground mt-1">Ao lançar uma conta a pagar, notas com qualquer um desses nomes entram nesta peça. Nomes novos vinculados nas contas são aprendidos aqui.</p>
           </div>
         </div>
         <DialogFooter>

@@ -442,6 +442,13 @@
       "when": 1796050115845,
       "tag": "0062_stock_product_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1796051078427,
+      "tag": "0063_stock_items_auto_code",
+      "breakpoints": true
     }
   ]
 }
