@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Estoque: tabelas e entrada automática por itens marcados na despesa; botão Estoque por peça; tela Frota → Estoque com entrada (com/sem conta a pagar), saída/aplicação com placa e KM; KM sugerido pelo último abastecimento em manutenções.
 - [x] ROB4I08: resposta completa quita débitos ausentes e parcial/falha preserva; cinco débitos pagos corrigidos e somente a multa nova de R$ 260,32 permanece aberta. 34 testes aprovados, função publicada e tela autenticada conferida sem nova consulta paga.
 - [x] Melhorar consultas manuais MA/TO: cadastro validado, falhas por fonte no histórico/PDF, resultados parciais aproveitados e débitos anteriores preservados sem repetição automática; SEFAZ-MA confirmada no retorno existente. 48 testes aprovados, função publicada, resultados simulados conferidos na tela autenticada e histórico/PDF real MA conferidos sem consultas pagas; estabilidade dos órgãos não é garantida.
 - [x] Remover consulta automática da frota: desativar configurações e pedidos pendentes, excluir agendamento e função, remover botão/janela e preservar consultas manuais e histórico.

@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { getVehicleLatestKm, describeLatestKm, type LatestKm } from "@/lib/fleet/vehicleLatestKm";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -72,6 +73,9 @@ export function MaintenanceFields({
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [lastKm, setLastKm] = useState<number | null>(null);
   const [kmError, setKmError] = useState("");
+  const [latestKm, setLatestKm] = useState<LatestKm | null>(null);
+  const kmAtualRef = useRef(kmAtual);
+  kmAtualRef.current = kmAtual;
 
   // New item form
   const [newDesc, setNewDesc] = useState("");
@@ -85,26 +89,22 @@ export function MaintenanceFields({
   }, []);
 
   useEffect(() => {
-    if (!veiculoId) { setLastKm(null); return; }
-    supabase
-      .from("expenses")
-      .select("km_atual")
-      .eq("veiculo_id", veiculoId)
-      .not("km_atual", "is", null)
-      .is("deleted_at", null)
-      .neq("id", expenseId || "00000000-0000-0000-0000-000000000000")
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle()
-      .then(({ data }) => {
-        setLastKm(data?.km_atual ? Number(data.km_atual) : null);
-      });
-  }, [veiculoId, expenseId]);
+    if (!veiculoId) { setLastKm(null); setLatestKm(null); return; }
+    let cancel = false;
+    getVehicleLatestKm(veiculoId, expenseId).then((k) => {
+      if (cancel) return;
+      setLatestKm(k);
+      setLastKm(k?.origem === "manutencao" ? k.km : null);
+      // Sem KM informado: sugere o odômetro do último abastecimento
+      if (k && !kmAtualRef.current) onKmAtualChange(String(k.km));
+    });
+    return () => { cancel = true; };
+  }, [veiculoId, expenseId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!kmAtual || lastKm === null) { setKmError(""); return; }
-    if (Number(kmAtual) <= lastKm) {
-      setKmError(`KM deve ser maior que o último registrado (${lastKm.toLocaleString("pt-BR")} km)`);
+    if (Number(kmAtual) < lastKm) {
+      setKmError(`KM não pode ser menor que o último registrado (${lastKm.toLocaleString("pt-BR")} km)`);
     } else {
       setKmError("");
     }
@@ -178,8 +178,8 @@ export function MaintenanceFields({
             className="h-9"
           />
           {kmError && <p className="text-[10px] text-destructive mt-0.5">{kmError}</p>}
-          {lastKm !== null && !kmError && (
-            <p className="text-[10px] text-muted-foreground mt-0.5">Último KM: {lastKm.toLocaleString("pt-BR")}</p>
+          {latestKm && !kmError && (
+            <p className="text-[10px] text-muted-foreground mt-0.5">Sugerido: {describeLatestKm(latestKm)}</p>
           )}
         </div>
         <div>

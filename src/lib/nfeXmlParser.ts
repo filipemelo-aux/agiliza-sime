@@ -16,6 +16,8 @@ export interface NfeItem {
   ncm: string;
   cfop: string;
   unidade: string;
+  /** Item marcado para entrar no estoque ao salvar a despesa */
+  estoque?: boolean;
 }
 
 export interface NfeDuplicata {

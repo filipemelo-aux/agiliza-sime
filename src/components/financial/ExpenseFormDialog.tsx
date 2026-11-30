@@ -134,9 +134,11 @@ interface Props {
   initialXml?: string | null;
   /** Vários XMLs de NF-e do mesmo fornecedor importados numa única despesa */
   initialXmls?: string[] | null;
+  /** Aberto pela tela de Estoque: todas as peças vêm marcadas para o estoque */
+  stockEntry?: boolean;
 }
 
-export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, chartAccounts: externalChartAccounts, onSaved, initialValues, initialXml, initialXmls }: Props) {
+export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, chartAccounts: externalChartAccounts, onSaved, initialValues, initialXml, initialXmls, stockEntry }: Props) {
   const { user } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isEditing = !!expense;
@@ -428,6 +430,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
         descricao: d.descricao, quantidade: Number(d.quantidade),
         valor_unitario: Number(d.valor_unitario), valor_total: Number(d.valor_total),
         ncm: d.ncm || "", cfop: d.cfop || "", unidade: d.unidade || "",
+        estoque: !!(d as any).destinado_estoque,
       })));
     }
   };
@@ -617,7 +620,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
     setItensNota([]); setInputMode("manual");
     setComposition("geral"); setLinkedNfseId(null); setLinkedServicePaid(false);
     setPartsServiceLink(null); setServiceDialogOpen(false);
-    setManualItemsEnabled(false); setNewItemDesc(""); setNewItemQtd("1"); setNewItemValor("");
+    setManualItemsEnabled(!!stockEntry); setNewItemDesc(""); setNewItemQtd("1"); setNewItemValor("");
     setVeiculoId(null); setRateioAtivo(false); setRateioRows([]); setTipoManutencao("corretiva"); setKmAtual(""); setDescricaoServico(""); setFornecedorMecanica(""); setTipoServico("interno"); setIsManutencao(false);
     setTempoParado(""); setProximaManutencaoKm(""); setDataProximaManutencao(""); setItensManutencao([]);
     setHasNfse(false); setNfseNumero(""); setNfseItens([]); setNfseNewDesc(""); setNfseNewQtd("1"); setNfseNewValor(""); setNfseDataEmissao("");
@@ -670,7 +673,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
         // Do NOT auto-select plano de contas from XML — let user choose manually
         setXmlOriginal(parsed.xml_original);
         setDocumentoImportado(true);
-        setItensNota(parsed.itens);
+        setItensNota(parsed.itens.map(i => ({ ...i, estoque: !!stockEntry })));
         if (composition === "geral") setComposition("pecas");
         // Auto-enable items display for XML imports (non-maintenance)
         if (parsed.itens.length > 0) {
@@ -861,13 +864,13 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
         .not("km_atual", "is", null)
         .is("deleted_at", null)
         .neq("id", expense?.id || autoSavedId || "00000000-0000-0000-0000-000000000000")
-        .order("created_at", { ascending: false })
+        .order("km_atual", { ascending: false })
         .limit(1)
         .maybeSingle();
 
       const lastKm = lastKmData?.km_atual ? Number(lastKmData.km_atual) : null;
-      if (kmAtual && Number(kmAtual) > 0 && lastKm !== null && Number(kmAtual) <= lastKm) {
-        return void toast.error(`KM deve ser maior que o último registrado (${lastKm.toLocaleString("pt-BR")} km)`);
+      if (kmAtual && Number(kmAtual) > 0 && lastKm !== null && Number(kmAtual) < lastKm) {
+        return void toast.error(`KM não pode ser menor que o último registrado (${lastKm.toLocaleString("pt-BR")} km)`);
       }
     }
 
@@ -985,6 +988,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
         expense_id: expenseId, descricao: item.descricao, quantidade: item.quantidade,
         valor_unitario: item.valor_unitario, valor_total: item.valor_total,
         ncm: item.ncm || null, cfop: item.cfop || null, unidade: item.unidade || null,
+        destinado_estoque: !!item.estoque,
       })));
     }
 
@@ -1503,7 +1507,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
                           if (!newItemValor || Number(newItemValor) <= 0) return toast.error("Informe o valor");
                           const qtd = Number(newItemQtd) || 1;
                           const vu = Number(newItemValor);
-                          setItensNota(prev => [...prev, { descricao: newItemDesc.trim(), quantidade: qtd, valor_unitario: vu, valor_total: qtd * vu, ncm: "", cfop: "", unidade: "UN" }]);
+                          setItensNota(prev => [...prev, { descricao: newItemDesc.trim(), quantidade: qtd, valor_unitario: vu, valor_total: qtd * vu, ncm: "", cfop: "", unidade: "UN", estoque: !!stockEntry }]);
                           setNewItemDesc(""); setNewItemQtd("1"); setNewItemValor("");
                         }
                       }}>
@@ -1516,7 +1520,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
                             if (!newItemValor || Number(newItemValor) <= 0) return toast.error("Informe o valor");
                             const qtd = Number(newItemQtd) || 1;
                             const vu = Number(newItemValor);
-                            setItensNota(prev => [...prev, { descricao: newItemDesc.trim(), quantidade: qtd, valor_unitario: vu, valor_total: qtd * vu, ncm: "", cfop: "", unidade: "UN" }]);
+                            setItensNota(prev => [...prev, { descricao: newItemDesc.trim(), quantidade: qtd, valor_unitario: vu, valor_total: qtd * vu, ncm: "", cfop: "", unidade: "UN", estoque: !!stockEntry }]);
                             setNewItemDesc(""); setNewItemQtd("1"); setNewItemValor("");
                           }}><Plus className="h-4 w-4" /></Button>
                         </div>
@@ -1534,6 +1538,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
                               <TableHead className="text-[10px] text-right">Qtd</TableHead>
                               <TableHead className="text-[10px] text-right">Vl. Unit.</TableHead>
                               <TableHead className="text-[10px] text-right">Total</TableHead>
+                              <TableHead className="text-[10px] w-[56px] text-center">Estoque</TableHead>
                               <TableHead className="text-[10px] w-[32px]"></TableHead>
                             </TableRow>
                           </TableHeader>
@@ -1544,6 +1549,14 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
                                 <TableCell className="text-[11px] text-right">{item.quantidade}</TableCell>
                                 <TableCell className="text-[11px] text-right font-mono">{formatCurrency(item.valor_unitario)}</TableCell>
                                 <TableCell className="text-[11px] text-right font-mono">{formatCurrency(item.valor_total)}</TableCell>
+                                <TableCell className="text-center">
+                                  <Button type="button" variant={item.estoque ? "default" : "outline"} size="icon" className="h-6 w-6"
+                                    aria-label={item.estoque ? "Item vai para o estoque" : "Enviar item para o estoque"} aria-pressed={!!item.estoque}
+                                    title={item.estoque ? "Vai para o estoque — clique para desmarcar" : "Marcar para entrar no estoque"}
+                                    onClick={() => setItensNota(prev => prev.map((it, i) => i === idx ? { ...it, estoque: !it.estoque } : it))}>
+                                    <Package className="h-3.5 w-3.5" />
+                                  </Button>
+                                </TableCell>
                                 <TableCell>
                                   <Button variant="ghost" size="icon" className="h-5 w-5" onClick={() => removeItem(idx)}>
                                     <Trash2 className="h-3 w-3 text-destructive" />

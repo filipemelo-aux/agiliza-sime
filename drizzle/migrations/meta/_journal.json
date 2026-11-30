@@ -428,6 +428,13 @@
       "when": 1796046015278,
       "tag": "0060_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1796048795311,
+      "tag": "0061_create_stock",
+      "breakpoints": true
     }
   ]
 }

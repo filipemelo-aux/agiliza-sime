@@ -2442,6 +2442,7 @@ export type Database = {
           cfop: string | null
           created_at: string
           descricao: string
+          destinado_estoque: boolean
           expense_id: string
           id: string
           ncm: string | null
@@ -2455,6 +2456,7 @@ export type Database = {
           cfop?: string | null
           created_at?: string
           descricao: string
+          destinado_estoque?: boolean
           expense_id: string
           id?: string
           ncm?: string | null
@@ -2468,6 +2470,7 @@ export type Database = {
           cfop?: string | null
           created_at?: string
           descricao?: string
+          destinado_estoque?: boolean
           expense_id?: string
           id?: string
           ncm?: string | null
@@ -5720,6 +5723,147 @@ export type Database = {
           },
         ]
       }
+      stock_items: {
+        Row: {
+          ativo: boolean
+          chave: string
+          created_at: string
+          descricao: string
+          estoque_minimo: number
+          id: string
+          tenant_id: string
+          unidade: string
+          updated_at: string
+        }
+        Insert: {
+          ativo?: boolean
+          chave: string
+          created_at?: string
+          descricao: string
+          estoque_minimo?: number
+          id?: string
+          tenant_id?: string
+          unidade?: string
+          updated_at?: string
+        }
+        Update: {
+          ativo?: boolean
+          chave?: string
+          created_at?: string
+          descricao?: string
+          estoque_minimo?: number
+          id?: string
+          tenant_id?: string
+          unidade?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_items_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stock_movements: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          data: string
+          expense_id: string | null
+          expense_item_id: string | null
+          fornecedor_id: string | null
+          id: string
+          km: number | null
+          observacoes: string | null
+          quantidade: number
+          stock_item_id: string
+          tenant_id: string
+          tipo: string
+          valor_unitario: number
+          veiculo_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          data?: string
+          expense_id?: string | null
+          expense_item_id?: string | null
+          fornecedor_id?: string | null
+          id?: string
+          km?: number | null
+          observacoes?: string | null
+          quantidade: number
+          stock_item_id: string
+          tenant_id?: string
+          tipo: string
+          valor_unitario?: number
+          veiculo_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          data?: string
+          expense_id?: string | null
+          expense_item_id?: string | null
+          fornecedor_id?: string | null
+          id?: string
+          km?: number | null
+          observacoes?: string | null
+          quantidade?: number
+          stock_item_id?: string
+          tenant_id?: string
+          tipo?: string
+          valor_unitario?: number
+          veiculo_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_movements_expense_id_fkey"
+            columns: ["expense_id"]
+            isOneToOne: false
+            referencedRelation: "expenses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_expense_item_id_fkey"
+            columns: ["expense_item_id"]
+            isOneToOne: false
+            referencedRelation: "expense_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_fornecedor_id_fkey"
+            columns: ["fornecedor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_stock_item_id_fkey"
+            columns: ["stock_item_id"]
+            isOneToOne: false
+            referencedRelation: "stock_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_veiculo_id_fkey"
+            columns: ["veiculo_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       superadmin_support_context: {
         Row: {
           tenant_id: string | null
@@ -6628,6 +6772,7 @@ export type Database = {
         Args: { _cte: Database["public"]["Tables"]["ctes"]["Row"] }
         Returns: string
       }
+      fn_stock_chave: { Args: { _desc: string }; Returns: string }
       fn_strip_accents: { Args: { _t: string }; Returns: string }
       fn_title_case: { Args: { _t: string }; Returns: string }
       get_my_masked_documents: {
