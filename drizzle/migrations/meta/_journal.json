@@ -421,6 +421,13 @@
       "when": 1795794182725,
       "tag": "0059_fleet_debt_manual_run",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796046015278,
+      "tag": "0060_migration",
+      "breakpoints": true
     }
   ]
 }
