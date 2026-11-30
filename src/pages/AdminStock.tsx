@@ -23,7 +23,7 @@ import { formatDateBR } from "@/lib/date";
 import { toast } from "@/lib/notice";
 import { useConfirmDialog } from "@/hooks/useConfirmDialog";
 
-interface ItemRow { id: string; descricao: string; unidade: string; estoque_minimo: number; saldo: number; custoMedio: number; valorEstoque: number; ultima: string | null; }
+interface ItemRow { id: string; descricao: string; codigo: string | null; unidade: string; estoque_minimo: number; saldo: number; custoMedio: number; valorEstoque: number; ultima: string | null; }
 interface MovRow {
   id: string; stock_item_id: string; tipo: "entrada" | "saida" | "ajuste"; quantidade: number; valor_unitario: number; data: string; created_at: string;
   expense_id: string | null; veiculo_id: string | null; km: number | null; observacoes: string | null;
@@ -48,7 +48,7 @@ export default function AdminStock() {
   const itemsQ = useQuery({
     queryKey: ["stock_items"], enabled,
     queryFn: async () => {
-      const { data, error } = await supabase.from("stock_items").select("id, descricao, unidade, estoque_minimo").eq("ativo", true).order("descricao");
+      const { data, error } = await supabase.from("stock_items").select("id, descricao, codigo, unidade, estoque_minimo").eq("ativo", true).order("descricao");
       if (error) throw error; return data || [];
     },
   });
@@ -83,7 +83,7 @@ export default function AdminStock() {
 
   const term = search.trim().toLowerCase();
   const itemName = useMemo(() => new Map(rows.map((r) => [r.id, r.descricao])), [rows]);
-  const filteredRows = rows.filter((r) => !term || r.descricao.toLowerCase().includes(term));
+  const filteredRows = rows.filter((r) => !term || r.descricao.toLowerCase().includes(term) || (r.codigo || "").toLowerCase().includes(term));
   const filteredMovs = movs.filter((m) => !term || (itemName.get(m.stock_item_id) || "").toLowerCase().includes(term) || (m.vehicles?.plate || "").toLowerCase().includes(term));
 
   const totais = useMemo(() => ({
@@ -92,7 +92,7 @@ export default function AdminStock() {
     baixo: rows.filter((r) => r.estoque_minimo > 0 && r.saldo < r.estoque_minimo).length,
   }), [rows]);
 
-  const options: StockItemOption[] = rows.map((r) => ({ id: r.id, descricao: r.descricao, unidade: r.unidade, saldo: r.saldo }));
+  const options: StockItemOption[] = rows.map((r) => ({ id: r.id, descricao: r.descricao, codigo: r.codigo, unidade: r.unidade, saldo: r.saldo }));
   const refresh = () => { qc.invalidateQueries({ queryKey: ["stock_items"] }); qc.invalidateQueries({ queryKey: ["stock_movements"] }); };
   const singleItem = selected.size === 1 ? [...selected][0] : null;
   const selMov = movSelected.size === 1 ? movs.find((m) => m.id === [...movSelected][0]) : null;
@@ -108,6 +108,7 @@ export default function AdminStock() {
 
   const num = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
   const itemCols: DataGridColumn<ItemRow>[] = [
+    { key: "codigo", header: "Código", cell: (r) => r.codigo || "—", sortValue: (r) => r.codigo || "", width: "110px" },
     { key: "descricao", header: "Peça", cell: (r) => r.descricao, sortValue: (r) => r.descricao },
     { key: "unidade", header: "Un.", cell: (r) => r.unidade, width: "60px" },
     { key: "saldo", header: "Saldo", cell: (r) => num(r.saldo), sortValue: (r) => r.saldo, align: "right", width: "90px" },
@@ -141,7 +142,7 @@ export default function AdminStock() {
           <FilterField label="Busca" className="min-w-[210px] flex-1">
             <div className="relative w-full">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-              <Input placeholder="Peça ou placa" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-8 h-8 text-xs" />
+              <Input placeholder="Peça, código ou placa" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-8 h-8 text-xs" />
             </div>
           </FilterField>
         </SearchFilterCard>

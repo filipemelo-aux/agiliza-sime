@@ -38,6 +38,7 @@ const AdminTransportReports = lazy(() => import("./pages/AdminTransportReports")
 const AdminFleetMetrics = lazy(() => import("./pages/AdminFleetMetrics"));
 const AdminFleetDocuments = lazy(() => import("./pages/AdminFleetDocuments"));
 const AdminStock = lazy(() => import("./pages/AdminStock"));
+const AdminProducts = lazy(() => import("./pages/AdminProducts"));
 const AdminRH = lazy(() => import("./pages/AdminRH"));
 const ContabilidadeFechamento = lazy(() => import("./pages/ContabilidadeFechamento"));
 import NotFound from "./pages/NotFound";
@@ -84,6 +85,7 @@ const App = () => (
             <Route path="/admin/fleet/metrics" element={<AdminFleetMetrics />} />
             <Route path="/admin/fleet/documents" element={<AdminFleetDocuments />} />
             <Route path="/admin/fleet/stock" element={<AdminStock />} />
+            <Route path="/admin/products" element={<AdminProducts />} />
             <Route path="/admin/people" element={<AdminPeople />} />
             <Route path="/admin/vehicles" element={<AdminVehicles />} />
             <Route path="/admin/vehicle-assignments" element={<AdminVehicleAssignments />} />

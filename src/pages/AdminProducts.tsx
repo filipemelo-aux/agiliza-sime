@@ -74,8 +74,8 @@ export default function AdminProducts() {
         />
         <DataGrid rows={filtered} columns={cols} rowId={(r) => r.id} selected={selected} onSelectedChange={setSelected} singleSelection
           loading={q.isLoading} emptyMessage={q.error ? "Não foi possível carregar o cadastro" : "Nenhuma peça cadastrada"}
-          rowClassName={(r) => rowToneClass(r.ativo ? "neutral" : "cancelled" as any)} />
-        <StatusLegend className="px-1" items={[{ tone: "cancelled" as any, label: "Inativo" }]} />
+          rowClassName={(r) => rowToneClass(r.ativo ? "neutral" : "cancelled")} />
+        <StatusLegend className="px-1" items={[{ tone: "cancelled", label: "Inativo" }]} />
       </div>
       <ProductFormDialog open={formOpen} onOpenChange={setFormOpen} product={editing} onSaved={refresh} />
     </AdminLayout>

@@ -11,9 +11,10 @@ import { toast } from "@/lib/notice";
 import { getLocalDateISO } from "@/lib/date";
 import { maskCurrency, unmaskCurrency, maskSentence } from "@/lib/masks";
 import { getVehicleLatestKm, describeLatestKm, type LatestKm } from "@/lib/fleet/vehicleLatestKm";
+import { matchCatalogItem, stockKey } from "@/lib/stock/catalogMatch";
 import { validateStockExit } from "@/lib/stock/stockBalance";
 
-export interface StockItemOption { id: string; descricao: string; unidade: string; saldo: number; }
+export interface StockItemOption { id: string; descricao: string; codigo?: string | null; unidade: string; saldo: number; }
 interface Vehicle { id: string; plate: string; brand: string | null; model: string | null; }
 
 const MOTIVOS = [
@@ -79,8 +80,9 @@ export function StockMovementDialog({ open, onOpenChange, mode, items, vehicles,
       let sid = itemId;
       if (!sid) {
         const desc = novoItem.trim();
-        const chave = desc.replace(/\s+/g, " ").toUpperCase();
-        const { data: ex } = await supabase.from("stock_items").select("id").eq("chave", chave).maybeSingle();
+        const chave = stockKey(desc);
+        const { data: cat } = await supabase.from("stock_items").select("id, descricao, codigo, apelidos");
+        const ex = matchCatalogItem(desc, null, (cat as any) || []);
         if (ex) sid = ex.id;
         else {
           const { data: created, error } = await supabase.from("stock_items").insert({ descricao: desc, chave } as any).select("id").single();
@@ -131,12 +133,12 @@ export function StockMovementDialog({ open, onOpenChange, mode, items, vehicles,
               <SelectContent>
                 {mode === "entrada" && !isFalta && <SelectItem value="__novo">+ Nova peça</SelectItem>}
                 {items.filter((i) => mode === "entrada" && !isFalta ? true : i.saldo > 0).map((i) => (
-                  <SelectItem key={i.id} value={i.id}>{i.descricao} — saldo {i.saldo.toLocaleString("pt-BR")} {i.unidade}</SelectItem>
+                  <SelectItem key={i.id} value={i.id}>{i.codigo ? `${i.codigo} — ` : ""}{i.descricao} — saldo {i.saldo.toLocaleString("pt-BR")} {i.unidade}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
             {mode === "entrada" && !isFalta && !itemId && (
-              <Input className="h-9 mt-1.5" placeholder="Descrição da nova peça" value={novoItem} onChange={(e) => setNovoItem(maskSentence(e.target.value))} />
+              <Input className="h-9 mt-1.5" placeholder="Descrição da nova peça (se já existir no cadastro, usa a existente)" value={novoItem} onChange={(e) => setNovoItem(maskSentence(e.target.value))} />
             )}
           </div>
           <div className="grid grid-cols-2 gap-2">
