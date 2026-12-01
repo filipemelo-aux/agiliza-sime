@@ -172,13 +172,16 @@ export async function buildHtmlPdf(
         if (page > lastPage) continue;
         pdf.setPage(page);
         const hMm = ln.h * cssToMm;
-        const fontPt = Math.max(1, (hMm * 0.82) / 0.3528);
+        // Helvetica's PDF ascent/descent are 718/-207 units per em.
+        // Fit that complete selection rectangle to the measured DOM range;
+        // jsPDF's "top" baseline uses different metrics and shifts the hit area.
+        const fontPt = (hMm / 0.925) * 72 / 25.4;
         pdf.setFontSize(fontPt);
         const natural = pdf.getTextWidth(text);
         const targetW = ln.w * cssToMm;
-        const opts: Record<string, unknown> = { baseline: "top", renderingMode: "invisible" };
-        if (natural > 0 && text.length > 1) opts.charSpace = (targetW - natural) / (text.length - 1);
-        pdf.text(text, left + ln.x * cssToMm, margin + (yMm - pageOffset * usableH) + hMm * 0.1, opts);
+        const opts: Record<string, unknown> = { baseline: "alphabetic", renderingMode: "invisible" };
+        if (natural > 0) opts.charSpace = (targetW - natural) / text.length;
+        pdf.text(text, left + ln.x * cssToMm, margin + (yMm - pageOffset * usableH) + hMm * 0.718 / 0.925, opts);
       }
       pdf.setPage(lastPage);
     }
