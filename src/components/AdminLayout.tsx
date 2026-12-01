@@ -83,8 +83,14 @@ export const allMenuItems = [
     title: "Frota",
     icon: Car,
     children: [
-      { title: "Abastecimentos", url: "/admin/fuelings", icon: Fuel },
-      { title: "Ordens de Abastecimento", url: "/admin/fuel-orders", icon: Fuel },
+      {
+        title: "Abastecimentos",
+        icon: Fuel,
+        submenu: [
+          { title: "Abastecimentos", url: "/admin/fuelings", icon: Fuel },
+          { title: "Ordens de Abastecimento", url: "/admin/fuel-orders", icon: Fuel },
+        ],
+      },
       { title: "Ordens de Carregamento", url: "/admin/applications", icon: FileText },
       { title: "Manutenções", url: "/admin/maintenances", icon: Wrench },
       { title: "Documentos e Multas", url: "/admin/fleet/documents", icon: FileText },

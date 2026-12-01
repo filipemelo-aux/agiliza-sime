@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Pencil, Trash2, DollarSign, Search, Loader2, Fuel } from "lucide-react";
+import { Plus, Pencil, Trash2, DollarSign, Search, Loader2, Fuel, ListTree } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserRole } from "@/hooks/useUserRole";
 import { toast } from "@/lib/notice";
@@ -20,6 +20,7 @@ import { GeneratePayablesDialog } from "@/components/fueling/GeneratePayablesDia
 import { formatCurrency } from "@/lib/masks";
 import { GlobalToolbar } from "@/components/ui/global-toolbar";
 import { DataGrid, DataGridColumn } from "@/components/ui/data-grid";
+import { printFuelingDetails, splitFueling } from "@/lib/printFuelingDetails";
 import { SearchFilterCard, FilterField } from "@/components/ui/search-filter-card";
 
 
@@ -149,7 +150,22 @@ export default function AdminFuelings() {
       cell: (i) => <span className="font-mono">{Number(i.valor_por_litro).toLocaleString("pt-BR", { minimumFractionDigits: 3 })}</span>,
     },
     {
-      key: "total", header: "Valor", width: "120px", align: "right",
+      key: "vlr_comb", header: "Combustível", width: "120px", align: "right",
+      sortValue: (i) => splitFueling(i).combustivel,
+      cell: (i) => <span className="font-mono">{formatCurrency(splitFueling(i).combustivel)}</span>,
+    },
+    {
+      key: "arla", header: "Arla 32", width: "150px", align: "right",
+      sortValue: (i) => Number(i.arla_valor_total) || 0,
+      cell: (i) => {
+        const p = splitFueling(i);
+        return p.arla > 0
+          ? <span className="font-mono text-[11px]">{p.arlaLitros.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} L · {formatCurrency(p.arla)}</span>
+          : <span className="text-muted-foreground">—</span>;
+      },
+    },
+    {
+      key: "total", header: "Valor Total", width: "120px", align: "right",
       sortValue: (i) => Number(i.valor_total),
       cell: (i) => <span className="font-mono font-semibold">{formatCurrency(Number(i.valor_total))}</span>,
     },
@@ -201,6 +217,11 @@ export default function AdminFuelings() {
               onClick: () => { if (single) { setEditing(single); setFormOpen(true); } },
             },
             {
+              key: "detail-print", label: "Imprimir Detalhado", icon: ListTree, mode: "single+batch",
+              disabled: selectedRows.length === 0,
+              onClick: () => printFuelingDetails(selectedRows, (id) => vehicles.get(id) || ""),
+            },
+            {
               key: "pay", label: "Gerar Conta(s) a Pagar", icon: DollarSign, mode: "single+batch",
               disabled: selectedFuelings.length === 0 || selectedFuelings.some(f => f.status_faturamento === "faturado"),
               onClick: () => setGenerateOpen(true),
@@ -228,7 +249,7 @@ export default function AdminFuelings() {
           rowClassName={(i) => rowToneClass(i.status_faturamento === "faturado" ? "resolved" : "pending")}
           onSelectedChange={setSelected}
           loading={loading}
-          minWidth={1020}
+          minWidth={1300}
           emptyMessage="Nenhum abastecimento encontrado"
         />
 
