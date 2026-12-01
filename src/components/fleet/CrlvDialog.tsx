@@ -1,0 +1,117 @@
+import { useEffect, useState } from "react";
+import { FunctionsHttpError } from "@supabase/supabase-js";
+import { Download, FileSearch, ExternalLink } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ProcessingOverlay } from "@/components/ui/processing-overlay";
+import { supabase } from "@/integrations/supabase/client";
+import { formatCurrency, maskDocument } from "@/lib/masks";
+import { toast } from "@/lib/notice";
+import { crlvBlob, downloadCrlv } from "@/lib/fleet/crlvDownload";
+
+const PORTALS: Record<string, string> = {
+  MA: "https://portal.detrannet.detran.ma.gov.br/Veiculo/Veiculos.cshtml",
+  TO: "https://www.to.gov.br/detran/veiculos",
+};
+
+export function CrlvDialog({ open, onOpenChange, vehicle }: {
+  open: boolean; onOpenChange: (open: boolean) => void;
+  vehicle: { id: string; plate: string; uf?: string | null } | null;
+}) {
+  const [uf, setUf] = useState("");
+  const [info, setInfo] = useState<{ renavam: string; document: string } | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [consent, setConsent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [price, setPrice] = useState<number | null>(null);
+  const [result, setResult] = useState<{ blob: Blob; filename: string; year: string | null } | null>(null);
+
+  useEffect(() => {
+    setConsent(false); setError(null); setResult(null); setPrice(null); setInfo(null);
+    setUf(vehicle?.uf && PORTALS[vehicle.uf] ? vehicle.uf : "");
+    if (!open || !vehicle) return;
+    let active = true;
+    void (async () => {
+      try {
+        const { data, error: readError } = await supabase.from("vehicles")
+          .select("renavam, owner_id").eq("id", vehicle.id).maybeSingle();
+        if (readError) throw readError;
+        if (!data) throw new Error("Veículo não encontrado.");
+        let document = "", state = "";
+        if (data.owner_id) {
+          const { data: owners, error: ownerError } = await supabase.from("profiles")
+            .select("id, user_id, cnpj, address_state").or(`id.eq.${data.owner_id},user_id.eq.${data.owner_id}`);
+          if (ownerError) throw ownerError;
+          const canonical = owners?.find((p) => p.id === data.owner_id);
+          const legacy = owners?.filter((p) => p.user_id === data.owner_id) ?? [];
+          const owner = canonical ?? (legacy.length === 1 ? legacy[0] : undefined);
+          document = String(owner?.cnpj ?? "").replace(/\D/g, "");
+          state = String(owner?.address_state ?? "").toUpperCase();
+        }
+        if (!active) return;
+        setInfo({ renavam: String(data.renavam ?? ""), document });
+        if (!vehicle.uf && PORTALS[state]) setUf(state);
+        if (![11, 14].includes(document.length)) setError("Confira o CPF/CNPJ no cadastro do proprietário do veículo.");
+      } catch (e) { if (active) setError(e instanceof Error ? e.message : "Não foi possível ler o cadastro do veículo."); }
+    })();
+    return () => { active = false; };
+  }, [open, vehicle?.id, vehicle?.uf]);
+
+  const requestCrlv = async () => {
+    if (!vehicle || loading || !consent || !PORTALS[uf] || !info) return;
+    setLoading(true); setError(null); setResult(null); setPrice(null);
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("vehicle-crlv", {
+        body: { vehicle_id: vehicle.id, uf, consent: true },
+      });
+      if (invokeError) {
+        let message = invokeError.message;
+        if (invokeError instanceof FunctionsHttpError) {
+          try { const body = await invokeError.context.json(); message = [body.error, body.details].filter((s) => typeof s === "string").join(" ") || message; }
+          catch { /* Keep the original network error. */ }
+        }
+        throw new Error(message);
+      }
+      if (data?.price !== null && data?.price !== undefined && Number.isFinite(Number(data.price))) setPrice(Number(data.price));
+      if (!data?.ok || typeof data.pdf_base64 !== "string") throw new Error(data?.error || "O CRLV não foi disponibilizado.");
+      setResult({ blob: crlvBlob(data.pdf_base64), filename: data.filename, year: data.year });
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Não foi possível obter o CRLV.";
+      setError(message); toast.error(message);
+    } finally { setLoading(false); setConsent(false); }
+  };
+
+  return <Dialog open={open} onOpenChange={(next) => { if (!loading) onOpenChange(next); }}>
+    <DialogContent className="max-w-md">
+      <DialogHeader><DialogTitle>CRLV — {vehicle?.plate}</DialogTitle></DialogHeader>
+      <div className="grid grid-cols-2 gap-3 text-xs">
+        <div><Label htmlFor="crlv-uf" className="text-xs">UF do veículo</Label>
+          <Select value={uf} onValueChange={(value) => { setUf(value); setResult(null); setConsent(false); }} disabled={loading || !!result}>
+            <SelectTrigger id="crlv-uf" className="h-8 text-xs"><SelectValue placeholder="Selecionar" /></SelectTrigger>
+            <SelectContent><SelectItem value="MA">Maranhão</SelectItem><SelectItem value="TO">Tocantins</SelectItem></SelectContent>
+          </Select></div>
+        <div><Label htmlFor="crlv-renavam" className="text-xs">RENAVAM</Label>
+          <Input id="crlv-renavam" readOnly value={info?.renavam ?? ""} className="h-8 text-xs font-mono" /></div>
+        <div className="col-span-2"><Label htmlFor="crlv-owner" className="text-xs">CPF/CNPJ do proprietário</Label>
+          <Input id="crlv-owner" readOnly value={maskDocument(info?.document ?? "")} className="h-8 text-xs" /></div>
+      </div>
+      {error && <p role="alert" className="text-xs text-destructive break-words">{error}</p>}
+      {price !== null && <p className="text-xs text-muted-foreground">Custo da consulta: {formatCurrency(price)}</p>}
+      {result ? <p className="text-xs text-success">CRLV{result.year ? ` ${result.year}` : ""} disponível · {Math.ceil(result.blob.size / 1024)} KB</p>
+        : <label className="flex items-start gap-2 text-xs cursor-pointer">
+          <Checkbox checked={consent} onCheckedChange={(value) => setConsent(value === true)} disabled={loading} className="mt-0.5" />
+          <span>Autorizo obter o CRLV pela InfoSimples, com cobrança conforme meu plano.</span>
+        </label>}
+      <DialogFooter className="gap-2 sm:justify-between">
+        {PORTALS[uf] && <Button asChild variant="outline"><a href={PORTALS[uf]} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" />Detran</a></Button>}
+        {result ? <Button onClick={() => { void downloadCrlv(result.blob, result.filename).catch(() => toast.error("Não foi possível baixar o CRLV.")); }}><Download className="h-4 w-4" />Baixar CRLV</Button>
+          : <Button onClick={requestCrlv} disabled={loading || !consent || !info?.renavam || ![11, 14].includes(info?.document.length ?? 0) || !PORTALS[uf]}><FileSearch className="h-4 w-4" />Obter CRLV</Button>}
+      </DialogFooter>
+      <ProcessingOverlay open={loading} label={`Obtendo CRLV no Detran-${uf}...`} />
+    </DialogContent>
+  </Dialog>;
+}

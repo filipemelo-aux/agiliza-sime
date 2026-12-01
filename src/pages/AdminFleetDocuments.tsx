@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FileWarning, FolderOpen, RefreshCw, Search, ShieldAlert, Truck, AlertTriangle, FileSearch, Printer, BadgeDollarSign } from "lucide-react";
+import { FileWarning, FolderOpen, RefreshCw, Search, ShieldAlert, Truck, AlertTriangle, FileSearch, Printer, BadgeDollarSign, FileDown } from "lucide-react";
 import { ProcessingOverlay } from "@/components/ui/processing-overlay";
 import { agruparConjuntos, agruparPorTipo, type OrdemRelacao, exportFleetRelacaoPdf, OPCOES_PADRAO, type RelacaoOpcoes } from "@/lib/fleet/fleetRelacaoPdf";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -19,6 +19,7 @@ import { VehicleDocumentsTab } from "@/components/fleet/VehicleDocumentsTab";
 import { DetranConsultaDialog } from "@/components/fleet/DetranConsultaDialog";
 import { FipeDialog } from "@/components/fleet/FipeDialog";
 import { DetranDetalhesDialog } from "@/components/fleet/DetranDetalhesDialog";
+import { CrlvDialog } from "@/components/fleet/CrlvDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/lib/notice";
 import { formatCurrency } from "@/lib/masks";
@@ -98,6 +99,7 @@ export default function AdminFleetDocuments() {
   const [detranOpen, setDetranOpen] = useState(false);
   const [fipeOpen, setFipeOpen] = useState(false);
   const [detalhesOpen, setDetalhesOpen] = useState(false);
+  const [crlvOpen, setCrlvOpen] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
   const [printOp, setPrintOp] = useState<RelacaoOpcoes>(OPCOES_PADRAO);
@@ -326,6 +328,7 @@ export default function AdminFleetDocuments() {
             { key: "manage", label: "Documentos e multas da placa", icon: FolderOpen, mode: "single", variant: "default", disabled: !single, onClick: () => single && setManageOpen(true) },
             { key: "sync", label: "Consultar débitos no Detran", icon: RefreshCw, mode: "single", disabled: !single, onClick: () => single && setDetranOpen(true) },
             { key: "details", label: "Detalhes da última consulta", icon: FileSearch, mode: "single", disabled: !single, onClick: () => single && setDetalhesOpen(true) },
+            { key: "crlv", label: "Obter CRLV", icon: FileDown, mode: "single", disabled: !single, onClick: () => single && setCrlvOpen(true) },
             { key: "fipe", label: "Valor FIPE / mercado", icon: BadgeDollarSign, mode: "single", disabled: !single, onClick: () => single && setFipeOpen(true) },
             { key: "print", label: "Imprimir relação dos selecionados", icon: Printer, mode: "single+batch", disabled: selected.size === 0 || printing, onClick: () => setPrintOpen(true) },
           ]}
@@ -388,6 +391,7 @@ export default function AdminFleetDocuments() {
         <ProcessingOverlay open={printing} label="Gerando relação..." />
         <FipeDialog open={fipeOpen} onOpenChange={setFipeOpen} vehicle={single ?? null} onSaved={load} />
         <DetranDetalhesDialog open={detalhesOpen} onOpenChange={setDetalhesOpen} vehicle={single ?? null} />
+        <CrlvDialog open={crlvOpen} onOpenChange={setCrlvOpen} vehicle={single ?? null} />
       </div>
     </AdminLayout>
   );
