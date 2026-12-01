@@ -7,7 +7,6 @@ const GATEWAY = "https://connector-gateway.lovable.dev/udc_infosimples";
 const Body = z.object({
   vehicle_id: z.string().uuid(),
   uf: z.enum(["MA", "TO"]),
-  consent: z.literal(true),
 }).strict();
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
@@ -35,7 +34,7 @@ Deno.serve(async (req) => {
     let input: unknown;
     try { input = JSON.parse(raw); } catch { return json({ error: "Solicitação inválida." }, 400); }
     const parsed = Body.safeParse(input);
-    if (!parsed.success) return json({ error: "Selecione MA ou TO e autorize a consulta cobrada." }, 400);
+    if (!parsed.success) return json({ error: "Selecione MA ou TO para consultar o CRLV." }, 400);
     const p = parsed.data;
     // All vehicle/profile reads run under caller RLS, never using the service role.
     const { data: vehicle, error: vehicleError } = await sb.from("vehicles")

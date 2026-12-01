@@ -5,7 +5,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ProcessingOverlay } from "@/components/ui/processing-overlay";
 import { supabase } from "@/integrations/supabase/client";
@@ -25,7 +24,6 @@ export function CrlvDialog({ open, onOpenChange, vehicle }: {
   const [uf, setUf] = useState("");
   const [info, setInfo] = useState<{ renavam: string; document: string } | null>(null);
   const [loading, setLoading] = useState(false);
-  const [consent, setConsent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [price, setPrice] = useState<number | null>(null);
   const [result, setResult] = useState<{ blob: Blob; filename: string; year: string | null } | null>(null);
@@ -33,7 +31,7 @@ export function CrlvDialog({ open, onOpenChange, vehicle }: {
   const [refetch, setRefetch] = useState(false);
 
   useEffect(() => {
-    setConsent(false); setError(null); setResult(null); setPrice(null); setInfo(null); setStored(null); setRefetch(false);
+    setError(null); setResult(null); setPrice(null); setInfo(null); setStored(null); setRefetch(false);
     setUf(vehicle?.uf && PORTALS[vehicle.uf] ? vehicle.uf : "");
     if (!open || !vehicle) return;
     let active = true;
@@ -67,11 +65,11 @@ export function CrlvDialog({ open, onOpenChange, vehicle }: {
   }, [open, vehicle?.id, vehicle?.uf]);
 
   const requestCrlv = async () => {
-    if (!vehicle || loading || !consent || !PORTALS[uf] || !info) return;
+    if (!vehicle || loading || !PORTALS[uf] || !info) return;
     setLoading(true); setError(null); setResult(null); setPrice(null);
     try {
       const { data, error: invokeError } = await supabase.functions.invoke("vehicle-crlv", {
-        body: { vehicle_id: vehicle.id, uf, consent: true },
+        body: { vehicle_id: vehicle.id, uf },
       });
       if (invokeError) {
         let message = invokeError.message;
@@ -89,7 +87,7 @@ export function CrlvDialog({ open, onOpenChange, vehicle }: {
     } catch (e) {
       const message = e instanceof Error ? e.message : "Não foi possível obter o CRLV.";
       setError(message); toast.error(message);
-    } finally { setLoading(false); setConsent(false); }
+    } finally { setLoading(false); }
   };
 
   const downloadStored = async () => {
@@ -105,7 +103,7 @@ export function CrlvDialog({ open, onOpenChange, vehicle }: {
       <DialogHeader><DialogTitle>CRLV — {vehicle?.plate}</DialogTitle></DialogHeader>
       <div className="grid grid-cols-2 gap-x-3 gap-y-3 text-xs sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.45fr)]">
         <div className="space-y-1"><Label htmlFor="crlv-uf" className="text-xs">UF do veículo</Label>
-          <Select value={uf} onValueChange={(value) => { setUf(value); setResult(null); setConsent(false); }} disabled={loading || !!result}>
+          <Select value={uf} onValueChange={(value) => { setUf(value); setResult(null); }} disabled={loading || !!result}>
             <SelectTrigger id="crlv-uf" className="h-8 text-xs"><SelectValue placeholder="Selecionar" /></SelectTrigger>
             <SelectContent><SelectItem value="MA">Maranhão</SelectItem><SelectItem value="TO">Tocantins</SelectItem></SelectContent>
           </Select></div>
@@ -120,18 +118,14 @@ export function CrlvDialog({ open, onOpenChange, vehicle }: {
         Já existe um CRLV{stored!.ano_licenciamento ? ` ${stored!.ano_licenciamento}` : ""} salvo para esta placa, obtido em {new Date(stored!.obtained_at).toLocaleString("pt-BR")}.
         Use <strong>Obter novamente</strong> se precisar de um documento atualizado: será feita uma nova consulta, sujeita à disponibilidade dos sistemas.
       </div>}
-      {showStored ? null : result ? <p className="text-xs text-success">CRLV{result.year ? ` ${result.year}` : ""} disponível · {Math.ceil(result.blob.size / 1024)} KB</p>
-        : <label className="flex items-start gap-2 text-xs cursor-pointer">
-          <Checkbox checked={consent} onCheckedChange={(value) => setConsent(value === true)} disabled={loading} className="mt-0.5" />
-          <span>Autorizo obter o CRLV pela InfoSimples, com cobrança conforme meu plano.</span>
-        </label>}
+      {!showStored && result && <p className="text-xs text-success">CRLV{result.year ? ` ${result.year}` : ""} disponível · {Math.ceil(result.blob.size / 1024)} KB</p>}
       <DialogFooter className="gap-2 sm:justify-between">
         {PORTALS[uf] && <Button asChild variant="outline" className="px-3"><a href={PORTALS[uf]} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" />Detran</a></Button>}
         {showStored ? <div className="flex flex-1 gap-2">
           <Button variant="outline" className="flex-1" onClick={() => setRefetch(true)}><FileSearch className="h-4 w-4" />Obter novamente</Button>
           <Button className="flex-1" onClick={() => { void downloadStored(); }}><Download className="h-4 w-4" />Baixar CRLV</Button>
         </div> : result ? <Button className="flex-1 sm:flex-none" onClick={() => { void downloadCrlv(result.blob, result.filename).catch(() => toast.error("Não foi possível baixar o CRLV.")); }}><Download className="h-4 w-4" />Baixar CRLV</Button>
-          : <Button className="flex-1" onClick={requestCrlv} disabled={loading || !consent || !info?.renavam || ![11, 14].includes(info?.document.length ?? 0) || !PORTALS[uf]}><FileSearch className="h-4 w-4" />Obter CRLV</Button>}
+          : <Button className="flex-1" onClick={requestCrlv} disabled={loading || !info?.renavam || ![11, 14].includes(info?.document.length ?? 0) || !PORTALS[uf]}><FileSearch className="h-4 w-4" />Obter CRLV</Button>}
       </DialogFooter>
       <ProcessingOverlay open={loading} label={`Obtendo CRLV no Detran-${uf}...`} />
     </DialogContent>
