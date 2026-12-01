@@ -1,7 +1,7 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { z } from "npm:zod@3";
-import { canRequestCrlv, endpointCrlv, ownerDocument, safeMessage, receiptUrl, fetchReceiptPdf, encodeBase64 } from "./crlv.ts";
+import { canRequestCrlv, crlvRequestFields, endpointCrlv, ownerDocument, safeMessage, receiptUrl, fetchReceiptPdf, encodeBase64 } from "./crlv.ts";
 
 const GATEWAY = "https://connector-gateway.lovable.dev/udc_infosimples";
 const Body = z.object({
@@ -33,7 +33,7 @@ Deno.serve(async (req) => {
     if (raw.length > 4096) return json({ error: "Dados da solicitação excedem o limite." }, 400);
     let input: unknown;
     try { input = JSON.parse(raw); } catch { return json({ error: "Solicitação inválida." }, 400); }
-    const parsed = Body.safeParse(input);
+    const parsed = Body.safeParse(crlvRequestFields(input));
     if (!parsed.success) return json({ error: "Selecione MA ou TO para consultar o CRLV." }, 400);
     const p = parsed.data;
     // All vehicle/profile reads run under caller RLS, never using the service role.

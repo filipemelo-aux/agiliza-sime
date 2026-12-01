@@ -23,6 +23,13 @@ export function endpointCrlv(uf: string): string | null {
   return uf === "MA" ? "detran/ma/crlv" : uf === "TO" ? "detran/to/crlv" : null;
 }
 
+/** Ignore campos de versões antigas da tela antes da validação estrita da solicitação. */
+export function crlvRequestFields(value: unknown): unknown {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+  const { vehicle_id, uf } = value as Record<string, unknown>;
+  return { vehicle_id, uf };
+}
+
 export function ownerDocument(ownerId: string | null, owners: { id: string; user_id: string | null; cnpj: string | null }[]): string {
   const canonical = owners.find((p) => p.id === ownerId);
   const legacy = owners.filter((p) => p.user_id === ownerId);

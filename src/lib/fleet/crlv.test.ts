@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { canRequestCrlv, endpointCrlv, ownerDocument, receiptUrl, fetchReceiptPdf, encodeBase64, safeMessage } from "../../../supabase/functions/vehicle-crlv/crlv";
+import { canRequestCrlv, crlvRequestFields, endpointCrlv, ownerDocument, receiptUrl, fetchReceiptPdf, encodeBase64, safeMessage } from "../../../supabase/functions/vehicle-crlv/crlv";
 import { crlvBlob } from "./crlvDownload";
 
 const host = "https://us-central1-infosimples-data.cloudfunctions.net";
@@ -16,6 +16,10 @@ describe("CRLV estadual manual", () => {
   });
   it("não consulta outros estados por um serviço incorreto", () => {
     expect(endpointCrlv("GO")).toBeNull();
+  });
+  it("ignora a autorização legada sem confundir a UF da consulta", () => {
+    expect(crlvRequestFields({ vehicle_id: "veiculo", uf: "TO", consent: true })).toEqual({ vehicle_id: "veiculo", uf: "TO" });
+    expect(crlvRequestFields({ vehicle_id: "veiculo", uf: "MA" })).toEqual({ vehicle_id: "veiculo", uf: "MA" });
   });
   it("recupera CNPJ do proprietário canônico e não de outro cadastro", () => {
     expect(ownerDocument("selected", [
