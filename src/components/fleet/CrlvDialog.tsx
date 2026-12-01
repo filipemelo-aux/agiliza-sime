@@ -101,24 +101,24 @@ export function CrlvDialog({ open, onOpenChange, vehicle }: {
   const showStored = !!stored && !result && !refetch;
 
   return <Dialog open={open} onOpenChange={(next) => { if (!loading) onOpenChange(next); }}>
-    <DialogContent className="max-w-md">
+    <DialogContent className="max-w-lg">
       <DialogHeader><DialogTitle>CRLV — {vehicle?.plate}</DialogTitle></DialogHeader>
-      <div className="grid grid-cols-2 gap-3 text-xs">
-        <div><Label htmlFor="crlv-uf" className="text-xs">UF do veículo</Label>
+      <div className="grid grid-cols-2 gap-x-3 gap-y-3 text-xs sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.45fr)]">
+        <div className="space-y-1"><Label htmlFor="crlv-uf" className="text-xs">UF do veículo</Label>
           <Select value={uf} onValueChange={(value) => { setUf(value); setResult(null); setConsent(false); }} disabled={loading || !!result}>
             <SelectTrigger id="crlv-uf" className="h-8 text-xs"><SelectValue placeholder="Selecionar" /></SelectTrigger>
             <SelectContent><SelectItem value="MA">Maranhão</SelectItem><SelectItem value="TO">Tocantins</SelectItem></SelectContent>
           </Select></div>
-        <div><Label htmlFor="crlv-renavam" className="text-xs">RENAVAM</Label>
+        <div className="space-y-1"><Label htmlFor="crlv-renavam" className="text-xs">RENAVAM</Label>
           <Input id="crlv-renavam" readOnly value={info?.renavam ?? ""} className="h-8 text-xs font-mono" /></div>
-        <div className="col-span-2"><Label htmlFor="crlv-owner" className="text-xs">CPF/CNPJ do proprietário</Label>
+        <div className="col-span-2 space-y-1 sm:col-span-1"><Label htmlFor="crlv-owner" className="text-xs">CPF/CNPJ do proprietário</Label>
           <Input id="crlv-owner" readOnly value={maskDocument(info?.document ?? "")} className="h-8 text-xs" /></div>
       </div>
       {error && <p role="alert" className="text-xs text-destructive break-words">{error}</p>}
       {price !== null && <p className="text-xs text-muted-foreground">Custo da consulta: {formatCurrency(price)}</p>}
-      {showStored && <div className="rounded-md border border-success/40 bg-success/10 p-2 text-xs">
+      {showStored && <div className="rounded-md border border-success/40 bg-success/10 p-3 leading-relaxed text-xs">
         Já existe um CRLV{stored!.ano_licenciamento ? ` ${stored!.ano_licenciamento}` : ""} salvo para esta placa, obtido em {new Date(stored!.obtained_at).toLocaleString("pt-BR")}.
-        Use <strong>Obter novamente</strong> se precisar de um documento atualizado (nova consulta cobrada).
+        Use <strong>Obter novamente</strong> se precisar de um documento atualizado: será feita uma nova consulta, sujeita à disponibilidade dos sistemas.
       </div>}
       {showStored ? null : result ? <p className="text-xs text-success">CRLV{result.year ? ` ${result.year}` : ""} disponível · {Math.ceil(result.blob.size / 1024)} KB</p>
         : <label className="flex items-start gap-2 text-xs cursor-pointer">
@@ -126,12 +126,12 @@ export function CrlvDialog({ open, onOpenChange, vehicle }: {
           <span>Autorizo obter o CRLV pela InfoSimples, com cobrança conforme meu plano.</span>
         </label>}
       <DialogFooter className="gap-2 sm:justify-between">
-        {PORTALS[uf] && <Button asChild variant="outline"><a href={PORTALS[uf]} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" />Detran</a></Button>}
-        {showStored ? <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setRefetch(true)}><FileSearch className="h-4 w-4" />Obter novamente</Button>
-          <Button onClick={() => { void downloadStored(); }}><Download className="h-4 w-4" />Baixar CRLV</Button>
-        </div> : result ? <Button onClick={() => { void downloadCrlv(result.blob, result.filename).catch(() => toast.error("Não foi possível baixar o CRLV.")); }}><Download className="h-4 w-4" />Baixar CRLV</Button>
-          : <Button onClick={requestCrlv} disabled={loading || !consent || !info?.renavam || ![11, 14].includes(info?.document.length ?? 0) || !PORTALS[uf]}><FileSearch className="h-4 w-4" />Obter CRLV</Button>}
+        {PORTALS[uf] && <Button asChild variant="outline" className="px-3"><a href={PORTALS[uf]} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" />Detran</a></Button>}
+        {showStored ? <div className="flex flex-1 gap-2">
+          <Button variant="outline" className="flex-1" onClick={() => setRefetch(true)}><FileSearch className="h-4 w-4" />Obter novamente</Button>
+          <Button className="flex-1" onClick={() => { void downloadStored(); }}><Download className="h-4 w-4" />Baixar CRLV</Button>
+        </div> : result ? <Button className="flex-1 sm:flex-none" onClick={() => { void downloadCrlv(result.blob, result.filename).catch(() => toast.error("Não foi possível baixar o CRLV.")); }}><Download className="h-4 w-4" />Baixar CRLV</Button>
+          : <Button className="flex-1" onClick={requestCrlv} disabled={loading || !consent || !info?.renavam || ![11, 14].includes(info?.document.length ?? 0) || !PORTALS[uf]}><FileSearch className="h-4 w-4" />Obter CRLV</Button>}
       </DialogFooter>
       <ProcessingOverlay open={loading} label={`Obtendo CRLV no Detran-${uf}...`} />
     </DialogContent>
