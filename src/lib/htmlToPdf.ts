@@ -101,6 +101,10 @@ export async function buildHtmlPdf(
     const pages = Array.from(doc.querySelectorAll<HTMLElement>(".doc-page"));
     const targets = pages.length ? pages : [doc.body];
     const pdf = new jsPDF({ unit: "mm", format: "a4", orientation });
+    // jsPDF rounds standard glyph widths; use exact PDF metrics for hit boxes.
+    const { PDFDocument, StandardFonts } = await import("pdf-lib");
+    const metricsDoc = await PDFDocument.create();
+    const selectionFont = await metricsDoc.embedFont(StandardFonts.Helvetica);
     let first = true;
     const putImage = (dataUrl: string, wMm: number, hMm: number) => {
       if (!first) pdf.addPage();
@@ -110,7 +114,7 @@ export async function buildHtmlPdf(
       (pdf as any).__contentBottomMm = margin + hMm;
     };
     for (const el of targets) {
-      const textLines = collectTextLines(el);
+      let textLines: TextLine[] = [];
       const firstPageIndex = pdf.getNumberOfPages() - (first ? 1 : 0);
       const paintImages = snapshotPdfImages(el);
       const canvas = await html2canvas(el, {
@@ -123,6 +127,9 @@ export async function buildHtmlPdf(
           }
           // Keep image geometry but do not rely on nested SVG image decoding.
           clonedEl.querySelectorAll<HTMLElement>("img").forEach((img) => img.style.setProperty("visibility", "hidden", "important"));
+          // The isolated clone can reflow headers/table rows; measure the exact
+          // DOM painted into the image, not the original hidden iframe.
+          textLines = collectTextLines(clonedEl);
         },
       });
       paintImages(canvas);
@@ -177,10 +184,10 @@ export async function buildHtmlPdf(
         // jsPDF's "top" baseline uses different metrics and shifts the hit area.
         const fontPt = (hMm / 0.925) * 72 / 25.4;
         pdf.setFontSize(fontPt);
-        const natural = pdf.getTextWidth(text);
+        const natural = Array.from(text).reduce((sum, char) => sum + selectionFont.widthOfTextAtSize(char, fontPt), 0) * 25.4 / 72;
         const targetW = ln.w * cssToMm;
         const opts: Record<string, unknown> = { baseline: "alphabetic", renderingMode: "invisible" };
-        if (natural > 0) opts.charSpace = (targetW - natural) / text.length;
+        opts.charSpace = text.length > 1 ? (targetW - natural) / (text.length - 1) : 0;
         pdf.text(text, left + ln.x * cssToMm, margin + (yMm - pageOffset * usableH) + hMm * 0.718 / 0.925, opts);
       }
       pdf.setPage(lastPage);
