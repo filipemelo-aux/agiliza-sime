@@ -86,7 +86,21 @@ Deno.serve(async (req) => {
     try {
       const bytes = await fetchReceiptPdf(receipt);
       const year = /^\d{4}$/.test(String(item?.ano_licenciamento ?? "")) ? String(item.ano_licenciamento) : null;
-      return json({ ok: true, pdf_base64: encodeBase64(bytes), filename: `CRLV-${plate}${year ? `-${year}` : ""}.pdf`, year, price });
+      const filename = `CRLV-${plate}${year ? `-${year}` : ""}.pdf`;
+      // Keep the latest CRLV per vehicle, stored under the caller's tenant (RLS-enforced).
+      let saved = false;
+      const { data: tenantId } = await sb.rpc("current_tenant_id");
+      if (tenantId) {
+        const path = `${tenantId}/${p.vehicle_id}/crlv.pdf`;
+        const up = await sb.storage.from("vehicle-crlv").upload(path, bytes, { contentType: "application/pdf", upsert: true });
+        if (!up.error) {
+          const row = await sb.from("vehicle_crlv_files").upsert({ vehicle_id: p.vehicle_id, storage_path: path, filename,
+            ano_licenciamento: year, uf: p.uf, size_bytes: bytes.length, obtained_by: session.user.id,
+            obtained_at: new Date().toISOString() }, { onConflict: "vehicle_id" });
+          saved = !row.error;
+        }
+      }
+      return json({ ok: true, pdf_base64: encodeBase64(bytes), filename, year, price, saved });
     } catch (error) {
       return json({ ok: false, price, error: safeMessage(error instanceof Error ? error.message : "Falha ao recuperar o CRLV.", protectedValues) });
     }

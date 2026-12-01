@@ -29,9 +29,11 @@ export function CrlvDialog({ open, onOpenChange, vehicle }: {
   const [error, setError] = useState<string | null>(null);
   const [price, setPrice] = useState<number | null>(null);
   const [result, setResult] = useState<{ blob: Blob; filename: string; year: string | null } | null>(null);
+  const [stored, setStored] = useState<{ storage_path: string; filename: string; ano_licenciamento: string | null; obtained_at: string } | null>(null);
+  const [refetch, setRefetch] = useState(false);
 
   useEffect(() => {
-    setConsent(false); setError(null); setResult(null); setPrice(null); setInfo(null);
+    setConsent(false); setError(null); setResult(null); setPrice(null); setInfo(null); setStored(null); setRefetch(false);
     setUf(vehicle?.uf && PORTALS[vehicle.uf] ? vehicle.uf : "");
     if (!open || !vehicle) return;
     let active = true;
@@ -52,7 +54,10 @@ export function CrlvDialog({ open, onOpenChange, vehicle }: {
           document = String(owner?.cnpj ?? "").replace(/\D/g, "");
           state = String(owner?.address_state ?? "").toUpperCase();
         }
+        const { data: saved } = await supabase.from("vehicle_crlv_files")
+          .select("storage_path, filename, ano_licenciamento, obtained_at").eq("vehicle_id", vehicle.id).maybeSingle();
         if (!active) return;
+        setStored(saved ?? null);
         setInfo({ renavam: String(data.renavam ?? ""), document });
         if (!vehicle.uf && PORTALS[state]) setUf(state);
         if (![11, 14].includes(document.length)) setError("Confira o CPF/CNPJ no cadastro do proprietário do veículo.");
@@ -79,11 +84,21 @@ export function CrlvDialog({ open, onOpenChange, vehicle }: {
       if (data?.price !== null && data?.price !== undefined && Number.isFinite(Number(data.price))) setPrice(Number(data.price));
       if (!data?.ok || typeof data.pdf_base64 !== "string") throw new Error(data?.error || "O CRLV não foi disponibilizado.");
       setResult({ blob: crlvBlob(data.pdf_base64), filename: data.filename, year: data.year });
+      setRefetch(false);
+      if (data.saved) setStored({ storage_path: stored?.storage_path ?? "", filename: data.filename, ano_licenciamento: data.year, obtained_at: new Date().toISOString() });
     } catch (e) {
       const message = e instanceof Error ? e.message : "Não foi possível obter o CRLV.";
       setError(message); toast.error(message);
     } finally { setLoading(false); setConsent(false); }
   };
+
+  const downloadStored = async () => {
+    if (!stored) return;
+    const { data, error: dlError } = await supabase.storage.from("vehicle-crlv").download(stored.storage_path);
+    if (dlError || !data) { toast.error("Não foi possível baixar o CRLV salvo."); return; }
+    await downloadCrlv(new Blob([data], { type: "application/pdf" }), stored.filename).catch(() => toast.error("Não foi possível baixar o CRLV."));
+  };
+  const showStored = !!stored && !result && !refetch;
 
   return <Dialog open={open} onOpenChange={(next) => { if (!loading) onOpenChange(next); }}>
     <DialogContent className="max-w-md">
@@ -101,14 +116,21 @@ export function CrlvDialog({ open, onOpenChange, vehicle }: {
       </div>
       {error && <p role="alert" className="text-xs text-destructive break-words">{error}</p>}
       {price !== null && <p className="text-xs text-muted-foreground">Custo da consulta: {formatCurrency(price)}</p>}
-      {result ? <p className="text-xs text-success">CRLV{result.year ? ` ${result.year}` : ""} disponível · {Math.ceil(result.blob.size / 1024)} KB</p>
+      {showStored && <div className="rounded-md border border-success/40 bg-success/10 p-2 text-xs">
+        Já existe um CRLV{stored!.ano_licenciamento ? ` ${stored!.ano_licenciamento}` : ""} salvo para esta placa, obtido em {new Date(stored!.obtained_at).toLocaleString("pt-BR")}.
+        Use <strong>Obter novamente</strong> se precisar de um documento atualizado (nova consulta cobrada).
+      </div>}
+      {showStored ? null : result ? <p className="text-xs text-success">CRLV{result.year ? ` ${result.year}` : ""} disponível · {Math.ceil(result.blob.size / 1024)} KB</p>
         : <label className="flex items-start gap-2 text-xs cursor-pointer">
           <Checkbox checked={consent} onCheckedChange={(value) => setConsent(value === true)} disabled={loading} className="mt-0.5" />
           <span>Autorizo obter o CRLV pela InfoSimples, com cobrança conforme meu plano.</span>
         </label>}
       <DialogFooter className="gap-2 sm:justify-between">
         {PORTALS[uf] && <Button asChild variant="outline"><a href={PORTALS[uf]} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" />Detran</a></Button>}
-        {result ? <Button onClick={() => { void downloadCrlv(result.blob, result.filename).catch(() => toast.error("Não foi possível baixar o CRLV.")); }}><Download className="h-4 w-4" />Baixar CRLV</Button>
+        {showStored ? <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setRefetch(true)}><FileSearch className="h-4 w-4" />Obter novamente</Button>
+          <Button onClick={() => { void downloadStored(); }}><Download className="h-4 w-4" />Baixar CRLV</Button>
+        </div> : result ? <Button onClick={() => { void downloadCrlv(result.blob, result.filename).catch(() => toast.error("Não foi possível baixar o CRLV.")); }}><Download className="h-4 w-4" />Baixar CRLV</Button>
           : <Button onClick={requestCrlv} disabled={loading || !consent || !info?.renavam || ![11, 14].includes(info?.document.length ?? 0) || !PORTALS[uf]}><FileSearch className="h-4 w-4" />Obter CRLV</Button>}
       </DialogFooter>
       <ProcessingOverlay open={loading} label={`Obtendo CRLV no Detran-${uf}...`} />
