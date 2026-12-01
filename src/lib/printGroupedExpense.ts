@@ -4,6 +4,7 @@ import { toast } from "@/lib/notice";
 import { format } from "date-fns";
 import { formatCurrency } from "@/lib/masks";
 import { formatDateBR } from "@/lib/date";
+import { printFuelingDetails } from "@/lib/printFuelingDetails";
 import { downloadHtmlAsPdf, titleFromHtml, openPrintWindow } from "@/lib/pdfDownload";
 
 /** Descobre quais contas são agrupamentos (grupo de contas ou fatura de abastecimentos). */
@@ -68,9 +69,22 @@ export async function printGroupedExpenseDetails(expenseId: string) {
       // Faturas de abastecimento agrupadas: itens vêm dos abastecimentos vinculados
       const { data: fuelings } = await supabase
         .from("fuelings" as any)
-        .select("id, data_abastecimento, posto_combustivel, tipo_combustivel, quantidade_litros, valor_total, veiculo_id, vehicles:veiculo_id(plate)")
+        .select("*, vehicles:veiculo_id(plate)")
         .eq("expense_id", expense.id)
         .is("deleted_at", null);
+      const fl = (fuelings as any[]) || [];
+      if (fl.length) {
+        const e = (v: any) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+        const pago = Number((expense as any).valor_pago) || 0;
+        const extraMeta = `<span>Favorecido: <b>${e(expense.favorecido_nome || "—")}</b></span>
+          <span>Descrição: <b>${e(expense.descricao || "—")}</b></span>
+          <span>Vencimento: <b>${e(expense.data_vencimento ? formatDateBR(expense.data_vencimento) : "—")}</b></span>
+          <span>Valor da conta: <b>${e(formatCurrency(Number(expense.valor_total) || 0))}</b></span>
+          ${pago > 0 ? `<span>Pago: <b>${e(formatCurrency(pago))}</b></span>` : ""}`;
+        const plates = new Map(fl.map(f => [f.veiculo_id, f.vehicles?.plate || ""]));
+        printFuelingDetails(fl, (id) => plates.get(id) || "", { win, extraMeta });
+        return;
+      }
 
       rows = ((fuelings as any[]) || []).map(f => ({
         favorecido: f.posto_combustivel || expense.favorecido_nome || "—",

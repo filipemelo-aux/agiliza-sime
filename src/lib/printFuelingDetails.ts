@@ -26,9 +26,9 @@ export function splitFueling(f: any) {
 
 const n = (v: number, d = 2) => v.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
 
-export function printFuelingDetails(fuelings: any[], plateOf: (id: string) => string) {
+export function printFuelingDetails(fuelings: any[], plateOf: (id: string) => string, opts: { win?: Window | null; extraMeta?: string } = {}) {
   if (!fuelings.length) return;
-  const win = openPrintWindow();
+  const win = opts.win || openPrintWindow();
   if (!win) { toast.error("Permita a abertura da janela de impressão no navegador."); return; }
   const esc = (s: any) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
   const rows = [...fuelings].sort((a, b) => String(a.data_abastecimento).localeCompare(String(b.data_abastecimento)));
@@ -78,6 +78,7 @@ thead{display:table-header-group}
 .foot{margin-top:4px;display:flex;justify-content:space-between;font-size:7pt;color:#6b7280}
 </style></head><body><div class="wrap">
   ${printHeaderMarker({ title: "DETALHES DOS ABASTECIMENTOS", subtitle: `${rows.length} abastecimento(s)` })}
+  ${opts.extraMeta ? `<div class="meta">${opts.extraMeta}</div>` : ""}
   <div class="meta">
     <span>Abastecimentos: <b>${rows.length}</b></span>
     <span>Combustível: <b>${esc(n(tLitros))} L — ${esc(formatCurrency(tComb))}</b></span>
