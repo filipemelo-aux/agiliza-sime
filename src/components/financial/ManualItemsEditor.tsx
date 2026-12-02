@@ -42,10 +42,11 @@ export function gruposInvalidosManual(itens: ManualItem[]) {
   return [...map.values()].filter((g) => Math.abs(g.soma - g.original) > 0.0001);
 }
 
-/** Rateio proporcional ao valor dos itens atribuídos a cada placa, sobre o valor lançado */
-export function rateioFromItens(itens: Array<{ valor_total: number; veiculo_id?: string | null }>, valorLancado: number): RateioRow[] {
-  const total = somaItens(itens);
-  const comVeiculo = itens.filter((i) => i.veiculo_id);
+/** Rateio proporcional ao valor dos itens atribuídos a cada placa, sobre o valor lançado. Itens de estoque ficam de fora. */
+export function rateioFromItens(itens: Array<{ valor_total: number; veiculo_id?: string | null; estoque?: boolean }>, valorLancado: number): RateioRow[] {
+  const rateaveis = itens.filter((i) => !i.estoque);
+  const total = somaItens(rateaveis);
+  const comVeiculo = rateaveis.filter((i) => i.veiculo_id);
   if (comVeiculo.length === 0 || total <= 0) return [];
   const porVeiculo = new Map<string, number>();
   for (const it of comVeiculo) {
