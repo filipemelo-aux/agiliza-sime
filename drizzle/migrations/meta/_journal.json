@@ -456,6 +456,13 @@
       "when": 1796130050316,
       "tag": "0064_vehicle_crlv_files",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1796218417205,
+      "tag": "0065_expense_items_veiculo",
+      "breakpoints": true
     }
   ]
 }

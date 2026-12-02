@@ -1,0 +1,2 @@
+ALTER TABLE public.expense_items ADD COLUMN IF NOT EXISTS veiculo_id uuid REFERENCES public.vehicles(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_expense_items_veiculo ON public.expense_items(veiculo_id);

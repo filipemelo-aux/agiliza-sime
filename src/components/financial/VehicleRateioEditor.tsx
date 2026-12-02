@@ -16,9 +16,11 @@ interface Props {
   vehicles: RateioVehicleOption[];
   valorTotal: number;
   compact?: boolean;
+  /** Rateio calculado pelos itens: somente leitura */
+  readOnly?: boolean;
 }
 
-export default function VehicleRateioEditor({ rows, onChange, vehicles, valorTotal, compact }: Props) {
+export default function VehicleRateioEditor({ rows, onChange, vehicles, valorTotal, compact, readOnly }: Props) {
   const total = useMemo(() => sumRateio(rows), [rows]);
   const diff = Number((valorTotal - total).toFixed(2));
   const ok = Math.abs(diff) < 0.01 && rows.some((r) => r.veiculo_id);
@@ -38,7 +40,7 @@ export default function VehicleRateioEditor({ rows, onChange, vehicles, valorTot
         <Label className="text-xs font-semibold flex items-center gap-1.5">
           <Split className="h-3.5 w-3.5" /> Rateio entre veículos
         </Label>
-        <div className="flex items-center gap-1.5">
+        {readOnly ? <span className="text-[10px] text-muted-foreground">Calculado pelos itens</span> : <div className="flex items-center gap-1.5">
           <Button
             type="button"
             variant="outline"
@@ -58,7 +60,7 @@ export default function VehicleRateioEditor({ rows, onChange, vehicles, valorTot
           >
             <Plus className="h-3 w-3" /> Veículo
           </Button>
-        </div>
+        </div>}
       </div>
 
       <div className="rounded-md border border-border overflow-x-auto">
@@ -82,7 +84,7 @@ export default function VehicleRateioEditor({ rows, onChange, vehicles, valorTot
             {rows.map((r, idx) => (
               <tr key={idx} className="border-t border-border">
                 <td className="px-1 py-1">
-                  <Select value={r.veiculo_id || "__none__"} onValueChange={(v) => patch(idx, { veiculo_id: v === "__none__" ? null : v })}>
+                  <Select disabled={readOnly} value={r.veiculo_id || "__none__"} onValueChange={(v) => patch(idx, { veiculo_id: v === "__none__" ? null : v })}>
                     <SelectTrigger className="h-7 text-[11px]"><SelectValue placeholder="Selecione" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="__none__">Selecione</SelectItem>
@@ -96,6 +98,7 @@ export default function VehicleRateioEditor({ rows, onChange, vehicles, valorTot
                 </td>
                 <td className="px-1 py-1">
                   <Input
+                    disabled={readOnly}
                     className="h-7 text-[11px] text-right"
                     value={r.valor_rateado ? maskCurrency(String(Math.round(r.valor_rateado * 100))) : ""}
                     onChange={(e) => setValor(idx, Number(unmaskCurrency(e.target.value)) || 0)}
@@ -104,6 +107,7 @@ export default function VehicleRateioEditor({ rows, onChange, vehicles, valorTot
                 </td>
                 <td className="px-1 py-1">
                   <Input
+                    disabled={readOnly}
                     className="h-7 text-[11px] text-right"
                     value={r.percentual ? String(Number(r.percentual).toFixed(2)).replace(".", ",") : ""}
                     onChange={(e) => setPerc(idx, Number(e.target.value.replace(",", ".")) || 0)}
@@ -111,7 +115,7 @@ export default function VehicleRateioEditor({ rows, onChange, vehicles, valorTot
                   />
                 </td>
                 <td className="px-1 py-1">
-                  <Button type="button" variant="ghost" size="icon" className="h-6 w-6"
+                  <Button type="button" variant="ghost" size="icon" className="h-6 w-6" disabled={readOnly}
                     onClick={() => onChange(rows.filter((_, i) => i !== idx))}>
                     <Trash2 className="h-3.5 w-3.5 text-destructive" />
                   </Button>

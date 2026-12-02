@@ -2483,6 +2483,7 @@ export type Database = {
           unidade: string | null
           valor_total: number
           valor_unitario: number
+          veiculo_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -2500,6 +2501,7 @@ export type Database = {
           unidade?: string | null
           valor_total?: number
           valor_unitario?: number
+          veiculo_id?: string | null
         }
         Update: {
           cfop?: string | null
@@ -2516,6 +2518,7 @@ export type Database = {
           unidade?: string | null
           valor_total?: number
           valor_unitario?: number
+          veiculo_id?: string | null
         }
         Relationships: [
           {
@@ -2537,6 +2540,13 @@ export type Database = {
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expense_items_veiculo_id_fkey"
+            columns: ["veiculo_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
             referencedColumns: ["id"]
           },
         ]

@@ -30,6 +30,7 @@ import { getLocalDateISO, addMonthsPreserveDay, formatDateBR } from "@/lib/date"
 import { PlanoContasCombobox } from "./PlanoContasCombobox";
 import { CheckIssueDialog } from "./CheckIssueDialog";
 import VehicleRateioEditor from "./VehicleRateioEditor";
+import { rateioFromItens } from "./ManualItemsEditor";
 import { type RateioRow, loadRateio, saveRateio, validateRateio } from "@/lib/rateio";
 import { EmpresaSelect } from "./EmpresaControls";
 import { DuplicateExpenseDialog } from "./DuplicateExpenseDialog";
@@ -223,7 +224,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
   const [linkedServicePaid, setLinkedServicePaid] = useState(false);
   const [veiculoId, setVeiculoId] = useState<string | null>(null);
   const [rateioAtivo, setRateioAtivo] = useState(false);
-  const [rateioRows, setRateioRows] = useState<RateioRow[]>([]);
+  const [rateioRowsManual, setRateioRows] = useState<RateioRow[]>([]);
   const [tipoManutencao, setTipoManutencao] = useState("corretiva");
   const [kmAtual, setKmAtual] = useState("");
   const [descricaoServico, setDescricaoServico] = useState("");
@@ -448,6 +449,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
         estoque: !!(d as any).destinado_estoque,
         codigo: (d as any).codigo || undefined,
         stock_item_id: (d as any).stock_item_id ?? undefined,
+        veiculo_id: (d as any).veiculo_id ?? null,
       })));
     }
   };
@@ -779,6 +781,9 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
   };
 
   const isMaintenanceType = isManutencao;
+  // Rateio por item: quando algum item tem veículo, o rateio é calculado pelos itens
+  const rateioPorItem = rateioAtivo && composition !== "servico" && itensNota.some(i => i.veiculo_id);
+  const rateioRows = rateioPorItem ? rateioFromItens(itensNota, Number(valorTotal) || 0) : rateioRowsManual;
   // Com rateio, a manutenção usa o primeiro veículo do rateio como principal
   const mainVeiculoId = rateioAtivo ? (rateioRows.find(r => r.veiculo_id)?.veiculo_id || null) : veiculoId;
 
@@ -935,6 +940,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
       : selectedAccount?.tipo_operacional === "combustivel" ? "combustivel"
       : "outros";
 
+    if (rateioPorItem && itensNota.some(i => !i.veiculo_id)) return void toast.error("No rateio por item, escolha o veículo de todos os itens.");
     if (rateioAtivo) {
       const rErr = validateRateio(rateioRows, Number(valorTotal) || 0);
       if (rErr) return void toast.error(rErr);
@@ -1008,6 +1014,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
         destinado_estoque: !!item.estoque,
         codigo: item.codigo || null,
         stock_item_id: item.estoque ? (item.stock_item_id || null) : null,
+        veiculo_id: rateioPorItem ? (item.veiculo_id || null) : null,
       })));
     }
 
@@ -1498,8 +1505,11 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
             </Button>
           </div> : (
             <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 space-y-2">
-              <VehicleRateioEditor rows={rateioRows} onChange={setRateioRows} vehicles={fleetVehicles} valorTotal={Number(valorTotal) || 0} />
-              <Button type="button" variant="ghost" size="sm" className="h-7 text-[11px]" onClick={() => { setRateioAtivo(false); setRateioRows([]); }}>
+              <VehicleRateioEditor rows={rateioRows} onChange={setRateioRows} vehicles={fleetVehicles} valorTotal={Number(valorTotal) || 0} readOnly={rateioPorItem} />
+              <p className="text-[10px] text-muted-foreground">
+                {rateioPorItem ? "Rateio por item: o valor de cada veículo vem dos itens escolhidos para ele na lista de peças." : "Para ratear por item, escolha o veículo de cada peça na coluna Veículo da lista de peças."}
+              </p>
+              <Button type="button" variant="ghost" size="sm" className="h-7 text-[11px]" onClick={() => { setRateioAtivo(false); setRateioRows([]); setItensNota(prev => prev.map(i => ({ ...i, veiculo_id: null }))); }}>
                 Cancelar rateio e usar um único veículo
               </Button>
             </div>
@@ -1557,6 +1567,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
                               <TableHead className="text-[10px] text-right">Qtd</TableHead>
                               <TableHead className="text-[10px] text-right">Vl. Unit.</TableHead>
                               <TableHead className="text-[10px] text-right">Total</TableHead>
+                              {rateioAtivo && <TableHead className="text-[10px] w-[120px]">Veículo</TableHead>}
                               <TableHead className="text-[10px] w-[56px] text-center">Estoque</TableHead>
                               <TableHead className="text-[10px] w-[32px]"></TableHead>
                             </TableRow>
@@ -1582,6 +1593,18 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
                                 <TableCell className="text-[11px] text-right">{item.quantidade}</TableCell>
                                 <TableCell className="text-[11px] text-right font-mono">{formatCurrency(item.valor_unitario)}</TableCell>
                                 <TableCell className="text-[11px] text-right font-mono">{formatCurrency(item.valor_total)}</TableCell>
+                                {rateioAtivo && (
+                                  <TableCell>
+                                    <Select value={item.veiculo_id || "__none__"}
+                                      onValueChange={(v) => setItensNota(prev => prev.map((it, i) => i === idx ? { ...it, veiculo_id: v === "__none__" ? null : v } : it))}>
+                                      <SelectTrigger className="h-6 text-[10px]" aria-label="Veículo do item"><SelectValue /></SelectTrigger>
+                                      <SelectContent>
+                                        <SelectItem value="__none__" className="text-xs">— Veículo —</SelectItem>
+                                        {fleetVehicles.map(v => <SelectItem key={v.id} value={v.id} className="text-xs">{v.plate}</SelectItem>)}
+                                      </SelectContent>
+                                    </Select>
+                                  </TableCell>
+                                )}
                                 <TableCell className="text-center">
                                   <Button type="button" variant={item.estoque ? "default" : "outline"} size="icon" className="h-6 w-6"
                                     aria-label={item.estoque ? "Item vai para o estoque" : "Enviar item para o estoque"} aria-pressed={!!item.estoque}

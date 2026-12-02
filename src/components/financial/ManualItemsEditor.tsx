@@ -26,7 +26,7 @@ export interface ManualItem {
 let uidSeq = 0;
 export const newManualUid = (p = "mi") => `${p}${Date.now()}-${++uidSeq}`;
 
-export const somaItens = (itens: ManualItem[]) =>
+export const somaItens = (itens: Array<{ valor_total: number }>) =>
   Number(itens.reduce((s, i) => s + (Number(i.valor_total) || 0), 0).toFixed(2));
 
 /** Grupos desmembrados cuja soma de quantidades não bate com a quantidade original */
@@ -42,7 +42,7 @@ export function gruposInvalidosManual(itens: ManualItem[]) {
 }
 
 /** Rateio proporcional ao valor dos itens atribuídos a cada placa, sobre o valor lançado */
-export function rateioFromItens(itens: ManualItem[], valorLancado: number): RateioRow[] {
+export function rateioFromItens(itens: Array<{ valor_total: number; veiculo_id?: string | null }>, valorLancado: number): RateioRow[] {
   const total = somaItens(itens);
   const comVeiculo = itens.filter((i) => i.veiculo_id);
   if (comVeiculo.length === 0 || total <= 0) return [];

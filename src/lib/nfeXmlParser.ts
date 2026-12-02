@@ -22,6 +22,8 @@ export interface NfeItem {
   codigo?: string;
   /** Peça do cadastro vinculada; null = criar cadastro novo; undefined = ainda não identificada */
   stock_item_id?: string | null;
+  /** Veículo do rateio por item */
+  veiculo_id?: string | null;
 }
 
 export interface NfeDuplicata {
