@@ -30,8 +30,10 @@ import { getLocalDateISO, addMonthsPreserveDay, formatDateBR } from "@/lib/date"
 import { PlanoContasCombobox } from "./PlanoContasCombobox";
 import { CheckIssueDialog } from "./CheckIssueDialog";
 import VehicleRateioEditor from "./VehicleRateioEditor";
+import { RateioModeDialog } from "./RateioModeDialog";
 import { rateioFromItens } from "./ManualItemsEditor";
-import { type RateioRow, loadRateio, saveRateio, validateRateio } from "@/lib/rateio";
+import { type RateioRow, loadRateio, saveRateio } from "@/lib/rateio";
+import { type RateioModo, modoDoRateioSalvo, validarRateioPorModo } from "@/lib/rateioModo";
 import { EmpresaSelect } from "./EmpresaControls";
 import { DuplicateExpenseDialog } from "./DuplicateExpenseDialog";
 import { findDuplicateExpenses, type DuplicateMatch } from "@/lib/expenseDuplicates";
@@ -223,7 +225,8 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
   const [linkedNfseId, setLinkedNfseId] = useState<string | null>(null);
   const [linkedServicePaid, setLinkedServicePaid] = useState(false);
   const [veiculoId, setVeiculoId] = useState<string | null>(null);
-  const [rateioAtivo, setRateioAtivo] = useState(false);
+  const [rateioModo, setRateioModo] = useState<null | RateioModo>(null);
+  const [rateioPerguntaAberta, setRateioPerguntaAberta] = useState(false);
   const [rateioRowsManual, setRateioRows] = useState<RateioRow[]>([]);
   const [tipoManutencao, setTipoManutencao] = useState("corretiva");
   const [kmAtual, setKmAtual] = useState("");
@@ -381,7 +384,13 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
       setNfseItens([]);
       loadLinkedService(expense.id);
       setVeiculoId(expense.veiculo_id || null);
-      loadRateio({ expense_id: expense.id }).then((rr) => { setRateioRows(rr); setRateioAtivo(rr.length > 0); });
+      loadRateio({ expense_id: expense.id }).then(async (rr) => {
+        setRateioRows(rr);
+        if (!rr.length) { setRateioModo(null); return; }
+        const { data: itensComVeiculo } = await supabase.from("expense_items")
+          .select("id").eq("expense_id", expense.id).not("veiculo_id", "is", null).limit(1);
+        setRateioModo(modoDoRateioSalvo(true, itensComVeiculo?.length || 0));
+      });
       setTipoManutencao(expense.tipo_manutencao || "corretiva");
       setKmAtual(expense.km_atual ? String(expense.km_atual) : "");
       setFornecedorMecanica(expense.fornecedor_mecanica || "");
@@ -640,7 +649,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
     setComposition("geral"); setLinkedNfseId(null); setLinkedServicePaid(false);
     setPartsServiceLink(null); setServiceDialogOpen(false);
     setManualItemsEnabled(!!stockEntry); setNewItemDesc(""); setNewItemQtd("1"); setNewItemValor("");
-    setVeiculoId(null); setRateioAtivo(false); setRateioRows([]); setTipoManutencao("corretiva"); setKmAtual(""); setDescricaoServico(""); setFornecedorMecanica(""); setTipoServico("interno"); setIsManutencao(false);
+    setVeiculoId(null); setRateioModo(null); setRateioPerguntaAberta(false); setRateioRows([]); setTipoManutencao("corretiva"); setKmAtual(""); setDescricaoServico(""); setFornecedorMecanica(""); setTipoServico("interno"); setIsManutencao(false);
     setTempoParado(""); setProximaManutencaoKm(""); setDataProximaManutencao(""); setItensManutencao([]);
     setHasNfse(false); setNfseNumero(""); setNfseItens([]); setNfseNewDesc(""); setNfseNewQtd("1"); setNfseNewValor(""); setNfseDataEmissao("");
     setNfseDataVencimento(""); setNfseFormaPagamento(""); setNfseFornecedorNome(""); setNfseFornecedorId(null);
@@ -781,11 +790,31 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
   };
 
   const isMaintenanceType = isManutencao;
-  // Rateio por item: quando algum item tem veículo, o rateio é calculado pelos itens
-  const rateioPorItem = rateioAtivo && composition !== "servico" && itensNota.some(i => i.veiculo_id);
+  // Rateio: um modo por vez — "valor" (distribuição manual) ou "item" (cada peça com seu veículo)
+  const rateioAtivo = rateioModo !== null;
+  const rateioPorItem = rateioModo === "item" && composition !== "servico";
   const rateioRows = rateioPorItem ? rateioFromItens(itensNota, Number(valorTotal) || 0) : rateioRowsManual;
   // Com rateio, a manutenção usa o primeiro veículo do rateio como principal
   const mainVeiculoId = rateioAtivo ? (rateioRows.find(r => r.veiculo_id)?.veiculo_id || null) : veiculoId;
+
+  const abrirRateio = (modo: RateioModo) => {
+    setRateioPerguntaAberta(false);
+    setRateioModo(modo);
+    if (modo === "valor") {
+      setRateioRows(veiculoId
+        ? [{ veiculo_id: veiculoId, valor_rateado: Number(valorTotal) || 0, percentual: 100 }]
+        : [{ veiculo_id: null, valor_rateado: 0, percentual: null }]);
+    } else {
+      setRateioRows([]);
+    }
+  };
+
+  const cancelarRateio = () => {
+    setRateioModo(null);
+    setRateioPerguntaAberta(false);
+    setRateioRows([]);
+    setItensNota(prev => prev.map(i => ({ ...i, veiculo_id: null })));
+  };
 
   const maintItemsSum = useMemo(() => sumExpenseItems(itensManutencao), [itensManutencao]);
   const notaItemsSum = useMemo(() => sumExpenseItems(itensNota), [itensNota]);
@@ -811,7 +840,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
     const maintenance = mode === "servico" || mode === "misto";
     setIsManutencao(maintenance); setHasNfse(mode === "misto");
     setManualItemsEnabled(mode === "pecas" || mode === "misto");
-    setRateioAtivo(false); setRateioRows([]);
+    setRateioModo(null); setRateioPerguntaAberta(false); setRateioRows([]);
     if (mode === "servico") setInputMode("manual");
     if (maintenance && !planoContasId) {
       const account = despesaChartAccounts.find(a => a.tipo_operacional === "manutencao");
@@ -940,11 +969,13 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
       : selectedAccount?.tipo_operacional === "combustivel" ? "combustivel"
       : "outros";
 
-    if (rateioPorItem && itensNota.some(i => !i.veiculo_id)) return void toast.error("No rateio por item, escolha o veículo de todos os itens.");
-    if (rateioAtivo) {
-      const rErr = validateRateio(rateioRows, Number(valorTotal) || 0);
-      if (rErr) return void toast.error(rErr);
-    }
+    const rErr = validarRateioPorModo({
+      modo: rateioModo,
+      itens: itensNota,
+      rows: rateioRows,
+      valorTotal: Number(valorTotal) || 0,
+    });
+    if (rErr) return void toast.error(rErr);
 
     setSaving(true);
     const payload: any = {
@@ -1500,16 +1531,16 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
             </Select>
           
             <Button type="button" variant="outline" size="sm" className="h-7 mt-1.5 text-[11px] gap-1"
-              onClick={() => { setRateioAtivo(true); setRateioRows(veiculoId ? [{ veiculo_id: veiculoId, valor_rateado: Number(valorTotal) || 0, percentual: 100 }] : [{ veiculo_id: null, valor_rateado: 0, percentual: null }]); }}>
+              onClick={() => setRateioPerguntaAberta(true)}>
               <Split className="h-3 w-3" /> Ratear entre múltiplos veículos
             </Button>
           </div> : (
             <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 space-y-2">
               <VehicleRateioEditor rows={rateioRows} onChange={setRateioRows} vehicles={fleetVehicles} valorTotal={Number(valorTotal) || 0} readOnly={rateioPorItem} />
               <p className="text-[10px] text-muted-foreground">
-                {rateioPorItem ? "Rateio por item: o valor de cada veículo vem dos itens escolhidos para ele na lista de peças." : "Para ratear por item, escolha o veículo de cada peça na coluna Veículo da lista de peças."}
+                {rateioPorItem ? "Rateio por item: o valor de cada veículo vem dos itens escolhidos para ele na lista de peças." : "Rateio por valor: informe quanto cada veículo paga do total."}
               </p>
-              <Button type="button" variant="ghost" size="sm" className="h-7 text-[11px]" onClick={() => { setRateioAtivo(false); setRateioRows([]); setItensNota(prev => prev.map(i => ({ ...i, veiculo_id: null }))); }}>
+              <Button type="button" variant="ghost" size="sm" className="h-7 text-[11px]" onClick={cancelarRateio}>
                 Cancelar rateio e usar um único veículo
               </Button>
             </div>
@@ -1567,7 +1598,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
                               <TableHead className="text-[10px] text-right">Qtd</TableHead>
                               <TableHead className="text-[10px] text-right">Vl. Unit.</TableHead>
                               <TableHead className="text-[10px] text-right">Total</TableHead>
-                              {rateioAtivo && <TableHead className="text-[10px] w-[120px]">Veículo</TableHead>}
+                              {rateioPorItem && <TableHead className="text-[10px] w-[120px]">Veículo</TableHead>}
                               <TableHead className="text-[10px] w-[56px] text-center">Estoque</TableHead>
                               <TableHead className="text-[10px] w-[32px]"></TableHead>
                             </TableRow>
@@ -1593,7 +1624,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
                                 <TableCell className="text-[11px] text-right">{item.quantidade}</TableCell>
                                 <TableCell className="text-[11px] text-right font-mono">{formatCurrency(item.valor_unitario)}</TableCell>
                                 <TableCell className="text-[11px] text-right font-mono">{formatCurrency(item.valor_total)}</TableCell>
-                                {rateioAtivo && (
+                                {rateioPorItem && (
                                   <TableCell>
                                     <Select value={item.veiculo_id || "__none__"}
                                       onValueChange={(v) => setItensNota(prev => prev.map((it, i) => i === idx ? { ...it, veiculo_id: v === "__none__" ? null : v } : it))}>
@@ -1659,26 +1690,25 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
               {!rateioAtivo ? (
                 <Button
                   type="button" variant="outline" size="sm" className="h-7 text-[11px] gap-1"
-                  onClick={() => {
-                    setRateioAtivo(true);
-                    setRateioRows(veiculoId
-                      ? [{ veiculo_id: veiculoId, valor_rateado: Number(valorTotal) || 0, percentual: 100 }]
-                      : [{ veiculo_id: null, valor_rateado: 0, percentual: null }]);
-                  }}
+                  onClick={() => setRateioPerguntaAberta(true)}
                 >
                   <Split className="h-3 w-3" /> Ratear entre múltiplos veículos
                 </Button>
               ) : (
                 <div className="rounded-lg border border-primary/20 bg-background p-3 space-y-2">
-                  <p className="text-[11px] text-muted-foreground">O custo é dividido entre os veículos; o primeiro da lista fica como veículo principal (KM e histórico).</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {rateioPorItem
+                      ? "Rateio por item: o valor de cada veículo vem dos itens escolhidos para ele na lista de peças."
+                      : "O custo é dividido entre os veículos; o primeiro da lista fica como veículo principal (KM e histórico)."}
+                  </p>
                   <VehicleRateioEditor
                     rows={rateioRows}
                     onChange={setRateioRows}
                     vehicles={fleetVehicles}
                     valorTotal={Number(valorTotal) || 0}
+                    readOnly={rateioPorItem}
                   />
-                  <Button type="button" variant="ghost" size="sm" className="h-7 text-[11px]"
-                    onClick={() => { setRateioAtivo(false); setRateioRows([]); }}>
+                  <Button type="button" variant="ghost" size="sm" className="h-7 text-[11px]" onClick={cancelarRateio}>
                     Cancelar rateio e usar um único veículo
                   </Button>
                 </div>
@@ -2375,12 +2405,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
                     </Select>
                     <Button
                       type="button" variant="outline" size="sm" className="h-7 mt-1.5 text-[11px] gap-1"
-                      onClick={() => {
-                        setRateioAtivo(true);
-                        setRateioRows(veiculoId
-                          ? [{ veiculo_id: veiculoId, valor_rateado: Number(valorTotal) || 0, percentual: 100 }]
-                          : [{ veiculo_id: null, valor_rateado: 0, percentual: null }]);
-                      }}
+                      onClick={() => setRateioPerguntaAberta(true)}
                     >
                       <Split className="h-3 w-3" /> Ratear entre múltiplos veículos
                     </Button>
@@ -2399,9 +2424,9 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
                     onChange={setRateioRows}
                     vehicles={fleetVehicles}
                     valorTotal={Number(valorTotal) || 0}
+                    readOnly={rateioPorItem}
                   />
-                  <Button type="button" variant="ghost" size="sm" className="h-7 text-[11px]"
-                    onClick={() => { setRateioAtivo(false); setRateioRows([]); }}>
+                  <Button type="button" variant="ghost" size="sm" className="h-7 text-[11px]" onClick={cancelarRateio}>
                     Cancelar rateio e usar um único veículo
                   </Button>
                 </div>
@@ -2605,6 +2630,13 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
     />
     {ConfirmDialog}
     <DuplicateExpenseDialog matches={dupMatches} onContinue={() => resolveDuplicate(true)} onCancel={() => resolveDuplicate(false)} />
+    <RateioModeDialog
+      open={rateioPerguntaAberta}
+      onOpenChange={setRateioPerguntaAberta}
+      onPick={abrirRateio}
+      composition={composition}
+      totalItens={itensNota.length}
+    />
     {serviceDialogOpen && (
       <ExpenseFormDialog
         open={serviceDialogOpen}
