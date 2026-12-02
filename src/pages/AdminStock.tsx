@@ -64,7 +64,7 @@ export default function AdminStock() {
   const vehiclesQ = useQuery({
     queryKey: ["stock_vehicles"], enabled,
     queryFn: async () => {
-      const { data, error } = await supabase.from("vehicles").select("id, plate, brand, model").eq("is_active", true).eq("fleet_type", "propria").order("plate");
+      const { data, error } = await supabase.from("vehicles").select("id, plate, brand, model, unit_category, vehicle_type").eq("is_active", true).eq("fleet_type", "propria").order("plate");
       if (error) throw error; return data || [];
     },
   });

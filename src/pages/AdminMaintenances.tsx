@@ -1,4 +1,5 @@
 import { PageTitle } from "@/components/PageTitle";
+import { VehicleSelectGroups } from "@/components/fleet/VehicleSelectGroups";
 import { useState, useEffect, useMemo } from "react";
 import { rowToneClass, StatusLegend } from "@/components/ui/status-row";
 import { AdminLayout } from "@/components/AdminLayout";
@@ -146,7 +147,7 @@ export default function AdminMaintenances() {
     setLoading(true);
     const [{ data: mData }, { data: vData }] = await Promise.all([
       supabase.from("maintenances" as any).select("*").order("data_manutencao", { ascending: false }),
-      supabase.from("vehicles").select("id, plate, brand, model, fleet_type").eq("is_active", true).eq("fleet_type", "propria"),
+      supabase.from("vehicles").select("id, plate, brand, model, fleet_type, unit_category, vehicle_type").eq("is_active", true).eq("fleet_type", "propria"),
     ]);
     setItems((mData as any) || []);
     setVehicles((vData as any) || []);
@@ -326,7 +327,7 @@ export default function AdminMaintenances() {
               <SelectTrigger className="w-[150px] h-9"><SelectValue placeholder="Veículo" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todos Veículos</SelectItem>
-                {vehicles.map(v => <SelectItem key={v.id} value={v.id}>{v.plate}</SelectItem>)}
+                <VehicleSelectGroups vehicles={vehicles} render={v => <SelectItem key={v.id} value={v.id}>{v.plate}</SelectItem>} />
               </SelectContent>
             </Select>
           </FilterField>

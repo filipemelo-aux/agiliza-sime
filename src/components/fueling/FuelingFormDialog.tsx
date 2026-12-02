@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { VehicleSelectGroups } from "@/components/fleet/VehicleSelectGroups";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -69,7 +70,7 @@ export function FuelingFormDialog({ open, onOpenChange, empresaId, userId, fueli
   useEffect(() => {
     if (!open) return;
     const loadData = async () => {
-      const vRes = await supabase.from("vehicles").select("id, plate, brand, model").eq("is_active", true).eq("fleet_type", "propria").not("unit_category", "in", "(semirreboque,dolly,reboque)");
+      const vRes = await supabase.from("vehicles").select("id, plate, brand, model, unit_category, vehicle_type").eq("is_active", true).eq("fleet_type", "propria").not("unit_category", "in", "(semirreboque,dolly,reboque)");
       const dRes = await supabase.from("profiles").select("id, full_name, role");
       setVehicles(vRes.data || []);
       setDrivers(dRes.data || []);
@@ -274,9 +275,9 @@ export function FuelingFormDialog({ open, onOpenChange, empresaId, userId, fueli
                 <Select value={veiculoId} onValueChange={setVeiculoId}>
                   <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
                   <SelectContent>
-                    {vehicles.map(v => (
+                    <VehicleSelectGroups vehicles={vehicles} render={v => (
                       <SelectItem key={v.id} value={v.id}>{v.plate} - {v.brand} {v.model}</SelectItem>
-                    ))}
+                    )} />
                   </SelectContent>
                 </Select>
               </div>

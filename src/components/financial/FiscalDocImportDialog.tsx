@@ -1,4 +1,5 @@
 import { accentLike } from "@/lib/search";
+import { VehicleSelectGroups } from "@/components/fleet/VehicleSelectGroups";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -577,11 +578,11 @@ export function FiscalDocImportDialog({
                               <SelectTrigger className="h-7 text-[11px]"><SelectValue placeholder="—" /></SelectTrigger>
                               <SelectContent>
                                 <SelectItem value="__none__" className="text-xs">— sem veículo —</SelectItem>
-                                {vehicles.map((v) => (
+                                <VehicleSelectGroups vehicles={vehicles} render={(v) => (
                                   <SelectItem key={v.id} value={v.id} className="text-xs">
                                     {v.plate}{v.model ? ` • ${v.model}` : ""}
                                   </SelectItem>
-                                ))}
+                                )} />
                               </SelectContent>
                             </Select>
                           </TableCell>

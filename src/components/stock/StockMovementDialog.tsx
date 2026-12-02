@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { VehicleSelectGroups } from "@/components/fleet/VehicleSelectGroups";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -171,7 +172,7 @@ export function StockMovementDialog({ open, onOpenChange, mode, items, vehicles,
                 <SelectTrigger className="h-9" aria-label="Veículo"><SelectValue placeholder="Placa" /></SelectTrigger>
                 <SelectContent>
                   {mode !== "saida" && <SelectItem value="__none">Sem veículo</SelectItem>}
-                  {vehicles.map((v) => <SelectItem key={v.id} value={v.id}>{v.plate}{v.model ? ` — ${v.model}` : ""}</SelectItem>)}
+                  <VehicleSelectGroups vehicles={vehicles} render={(v) => <SelectItem key={v.id} value={v.id}>{v.plate}{v.model ? ` — ${v.model}` : ""}</SelectItem>} />
                 </SelectContent>
               </Select>
             </div>

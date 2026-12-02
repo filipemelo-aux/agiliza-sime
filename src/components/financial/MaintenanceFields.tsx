@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { VehicleSelectGroups } from "@/components/fleet/VehicleSelectGroups";
 import { getVehicleLatestKm, describeLatestKm, type LatestKm } from "@/lib/fleet/vehicleLatestKm";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
@@ -83,7 +84,7 @@ export function MaintenanceFields({
   const [newValor, setNewValor] = useState("");
 
   useEffect(() => {
-    supabase.from("vehicles").select("id, plate, brand, model").eq("is_active", true).eq("fleet_type", "propria").then(({ data }) => {
+    supabase.from("vehicles").select("id, plate, brand, model, unit_category, vehicle_type").eq("is_active", true).eq("fleet_type", "propria").then(({ data }) => {
       if (data) setVehicles(data);
     });
   }, []);
@@ -145,11 +146,11 @@ export function MaintenanceFields({
           <Select value={veiculoId || ""} onValueChange={(v) => onVeiculoIdChange(v || null)}>
             <SelectTrigger className="h-9"><SelectValue placeholder="Selecione..." /></SelectTrigger>
             <SelectContent>
-              {vehicles.map(v => (
+              <VehicleSelectGroups vehicles={vehicles} render={v => (
                 <SelectItem key={v.id} value={v.id}>
                   {v.plate} - {v.brand} {v.model}
                 </SelectItem>
-              ))}
+              )} />
             </SelectContent>
           </Select>
         </div>

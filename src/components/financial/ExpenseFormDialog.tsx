@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
+import { VehicleSelectGroups } from "@/components/fleet/VehicleSelectGroups";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -271,7 +272,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
       supabase.from("chart_of_accounts").select("id, codigo, nome, tipo, conta_pai_id, tipo_operacional, centro_custo_default").eq("ativo", true).order("codigo")
         .then(({ data }) => setChartAccounts((data as any) || []));
     }
-    supabase.from("vehicles").select("id, plate, brand, model").eq("is_active", true).eq("fleet_type", "propria").order("plate")
+    supabase.from("vehicles").select("id, plate, brand, model, unit_category, vehicle_type").eq("is_active", true).eq("fleet_type", "propria").order("plate")
       .then(({ data }) => setFleetVehicles((data as any) || []));
   }, [open, externalChartAccounts]);
 
@@ -1527,7 +1528,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
             <Label className="text-xs">Veículo de destino *</Label>
             <Select value={veiculoId || ""} onValueChange={(id) => { setVeiculoId(id); setVeiculoPlaca(fleetVehicles.find(v => v.id === id)?.plate || ""); }}>
               <SelectTrigger className="h-9"><SelectValue placeholder="Selecione o veículo" /></SelectTrigger>
-              <SelectContent>{fleetVehicles.map(v => <SelectItem key={v.id} value={v.id}>{v.plate} — {v.brand} {v.model}</SelectItem>)}</SelectContent>
+              <SelectContent><VehicleSelectGroups vehicles={fleetVehicles} render={v => <SelectItem key={v.id} value={v.id}>{v.plate} — {v.brand} {v.model}</SelectItem>} /></SelectContent>
             </Select>
           
             <Button type="button" variant="outline" size="sm" className="h-7 mt-1.5 text-[11px] gap-1"
@@ -1631,7 +1632,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
                                       <SelectTrigger className="h-6 text-[10px]" aria-label="Veículo do item"><SelectValue /></SelectTrigger>
                                       <SelectContent>
                                         <SelectItem value="__none__" className="text-xs">— Veículo —</SelectItem>
-                                        {fleetVehicles.map(v => <SelectItem key={v.id} value={v.id} className="text-xs">{v.plate}</SelectItem>)}
+                                        <VehicleSelectGroups vehicles={fleetVehicles} render={v => <SelectItem key={v.id} value={v.id} className="text-xs">{v.plate}</SelectItem>} />
                                       </SelectContent>
                                     </Select>
                                   </TableCell>
@@ -2396,11 +2397,11 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
                       <SelectTrigger className="h-9"><SelectValue placeholder="Sem vínculo" /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="__none__">Sem vínculo</SelectItem>
-                        {fleetVehicles.map(v => (
+                        <VehicleSelectGroups vehicles={fleetVehicles} render={v => (
                           <SelectItem key={v.id} value={v.id}>
                             {v.plate}{v.brand || v.model ? ` - ${[v.brand, v.model].filter(Boolean).join(" ")}` : ""}
                           </SelectItem>
-                        ))}
+                        )} />
                       </SelectContent>
                     </Select>
                     <Button

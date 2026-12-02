@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { VehicleSelectGroups } from "@/components/fleet/VehicleSelectGroups";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -88,11 +89,11 @@ export default function VehicleRateioEditor({ rows, onChange, vehicles, valorTot
                     <SelectTrigger className="h-7 text-[11px]"><SelectValue placeholder="Selecione" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="__none__">Selecione</SelectItem>
-                      {vehicles.map((v) => (
+                      <VehicleSelectGroups vehicles={vehicles} render={(v) => (
                         <SelectItem key={v.id} value={v.id}>
                           {v.plate}{v.brand || v.model ? ` - ${[v.brand, v.model].filter(Boolean).join(" ")}` : ""}
                         </SelectItem>
-                      ))}
+                      )} />
                     </SelectContent>
                   </Select>
                 </td>

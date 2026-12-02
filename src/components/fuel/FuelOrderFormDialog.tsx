@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { VehicleSelectGroups } from "@/components/fleet/VehicleSelectGroups";
 import {
   Dialog,
   DialogContent,
@@ -118,7 +119,7 @@ export function FuelOrderFormDialog({ open, onOpenChange, matrizId, user, onCrea
 
     supabase
       .from("vehicles")
-      .select("id, plate, brand, model, driver_id, vehicle_type")
+      .select("id, plate, brand, model, driver_id, vehicle_type, unit_category")
       .eq("is_active", true)
       .eq("fleet_type", "propria")
       .not("unit_category", "in", "(semirreboque,dolly,reboque)")
@@ -264,11 +265,11 @@ export function FuelOrderFormDialog({ open, onOpenChange, matrizId, user, onCrea
                   <SelectValue placeholder="Selecione o veículo" />
                 </SelectTrigger>
                 <SelectContent>
-                  {vehicles.map((v) => (
+                  <VehicleSelectGroups vehicles={vehicles} render={(v) => (
                     <SelectItem key={v.id} value={v.id}>
                       {v.plate} — {v.brand} {v.model}
                     </SelectItem>
-                  ))}
+                  )} />
                 </SelectContent>
               </Select>
               {vehicleId && (() => {

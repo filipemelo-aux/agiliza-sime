@@ -1,4 +1,5 @@
 import { accentLike } from "@/lib/search";
+import { VehicleSelectGroups } from "@/components/fleet/VehicleSelectGroups";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSortableTable, type SortState } from "@/hooks/useSortableTable";
 import { supabase } from "@/integrations/supabase/client";
@@ -361,7 +362,7 @@ export function CreditCardImportDialog({ open, onOpenChange, onSaved, invoiceId 
       .then(({ data }) => setChartAccounts((data as any) || []));
     supabase
       .from("vehicles")
-      .select("id, plate")
+      .select("id, plate, unit_category, vehicle_type")
       .eq("fleet_type", "propria")
       .order("plate")
       .then(({ data }) => {
@@ -3384,11 +3385,11 @@ const InvoiceItemRow = memo(function InvoiceItemRow({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="__none__" className="text-xs text-muted-foreground">— Nenhum —</SelectItem>
-                {vehicles.map((v) => (
+                <VehicleSelectGroups vehicles={vehicles} render={(v) => (
                   <SelectItem key={v.id} value={v.id} className="text-xs">
                     {v.plate}
                   </SelectItem>
-                ))}
+                )} />
               </SelectContent>
             </Select>
           </div>

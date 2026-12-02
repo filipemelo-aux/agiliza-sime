@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { VehicleSelectGroups } from "@/components/fleet/VehicleSelectGroups";
 import { PageTitle } from "@/components/PageTitle";
 import { downloadHtmlAsPdf, titleFromHtml } from "@/lib/pdfDownload";
 import { useNavigate, useParams, Link } from "react-router-dom";
@@ -257,7 +258,7 @@ export default function HarvestDetail() {
 
       const { data: vehiclesData } = await supabase
         .from("vehicles")
-        .select("id, plate, brand, model")
+        .select("id, plate, brand, model, unit_category, vehicle_type")
         .order("plate");
 
       setDrivers(driversData);
@@ -1849,9 +1850,9 @@ export default function HarvestDetail() {
                 <Select value={assignForm.vehicle_id} onValueChange={(v) => setAssignForm({ ...assignForm, vehicle_id: v })}>
                   <SelectTrigger><SelectValue placeholder="Selecione o veículo..." /></SelectTrigger>
                   <SelectContent>
-                    {vehicles.map((v) => (
+                    <VehicleSelectGroups vehicles={vehicles} render={(v) => (
                       <SelectItem key={v.id} value={v.id}>{v.plate} — {v.brand} {v.model}</SelectItem>
-                    ))}
+                    )} />
                   </SelectContent>
                 </Select>
               </div>

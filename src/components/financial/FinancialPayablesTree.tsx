@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
+import { VehicleSelectGroups } from "@/components/fleet/VehicleSelectGroups";
 import { PageTitle } from "@/components/PageTitle";
 import { supabase } from "@/integrations/supabase/client";
 import { format, startOfMonth, endOfMonth } from "date-fns";
@@ -111,7 +112,7 @@ export function FinancialPayablesTree() {
         supabase.from("expenses").select("*").is("deleted_at", null).order("data_vencimento", { ascending: true }),
         supabase.from("expense_installments").select("*").order("numero_parcela"),
         supabase.from("chart_of_accounts").select("id, codigo, nome, conta_pai_id, nivel, ativo, tipo, tipo_operacional").eq("ativo", true).order("codigo"),
-        supabase.from("vehicles").select("id, plate").eq("is_active", true).order("plate"),
+        supabase.from("vehicles").select("id, plate, unit_category, vehicle_type").eq("is_active", true).order("plate"),
       ]);
 
       const iMap: Record<string, Installment[]> = {};
@@ -317,9 +318,9 @@ export function FinancialPayablesTree() {
                 <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Todos" /></SelectTrigger>
                 <SelectContent className="max-h-[300px]">
                   <SelectItem value="all">Todos os veículos</SelectItem>
-                  {vehicles.map((v) => (
+                  <VehicleSelectGroups vehicles={vehicles} render={(v) => (
                     <SelectItem key={v.id} value={v.id}>{v.plate}</SelectItem>
-                  ))}
+                  )} />
                 </SelectContent>
               </Select>
             </FilterField>

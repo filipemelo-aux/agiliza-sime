@@ -18,7 +18,7 @@ export function RateioModeDialog({ open, onOpenChange, onPick, composition, tota
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle className="text-sm">Como deseja ratear entre veículos?</DialogTitle>
           <DialogDescription className="text-xs">
@@ -30,13 +30,13 @@ export function RateioModeDialog({ open, onOpenChange, onPick, composition, tota
           <Button
             type="button"
             variant="outline"
-            className="h-auto w-full flex-col items-start gap-0.5 p-3 text-left"
+            className="h-auto w-full flex-col items-start gap-1 whitespace-normal p-3 text-left"
             onClick={() => onPick("valor")}
           >
             <span className="flex items-center gap-1.5 text-xs font-semibold">
               <Split className="h-3.5 w-3.5" /> Rateio por valor
             </span>
-            <span className="text-[11px] font-normal text-muted-foreground">
+            <span className="text-[11px] font-normal leading-snug text-muted-foreground">
               Você informa quanto cada veículo paga do valor total.
             </span>
           </Button>
@@ -45,13 +45,13 @@ export function RateioModeDialog({ open, onOpenChange, onPick, composition, tota
             type="button"
             variant="outline"
             disabled={!podeItem}
-            className="h-auto w-full flex-col items-start gap-0.5 p-3 text-left"
+            className="h-auto w-full flex-col items-start gap-1 whitespace-normal p-3 text-left"
             onClick={() => onPick("item")}
           >
             <span className="flex items-center gap-1.5 text-xs font-semibold">
               <ListChecks className="h-3.5 w-3.5" /> Rateio individual por item da nota
             </span>
-            <span className="text-[11px] font-normal text-muted-foreground">
+            <span className="text-[11px] font-normal leading-snug text-muted-foreground">
               Cada item da lista recebe um veículo; o valor de cada veículo vem dos itens dele.
             </span>
           </Button>
