@@ -26,7 +26,10 @@ describe("crédito de reembolso na folha", () => {
     expect(rows[0]?.reembolsos).toBe(0);
     expect(rows[0]?.liquido).toBe(2000);
   });
-  it("não consome ressarcimento quando descontos superam salário", () => {
-    expect(computeLiquido({ salary: 100, comissoes: 0, adiant: 200, descontos: 0, reembolsos: 80 })).toBe(80);
+  it("abate vales do total de créditos, reembolsos inclusos", () => {
+    expect(computeLiquido({ salary: 0, comissoes: 910.98, adiant: 1200, descontos: 0, reembolsos: 662 })).toBe(372.98);
+  });
+  it("trava em zero só quando o saldo total é negativo", () => {
+    expect(computeLiquido({ salary: 100, comissoes: 0, adiant: 200, descontos: 0, reembolsos: 80 })).toBe(0);
   });
 });

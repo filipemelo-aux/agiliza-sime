@@ -646,7 +646,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
     setFormaPagamento(""); setFavorecidoNome(initialValues?.favorecidoNome || ""); setFavorecidoId(initialValues?.favorecidoId || null); setFavorecidoCategory(null); setDocFiscal("");
     setChaveNfe(""); setObservacoes(""); setVeiculoPlaca(""); setLitros("");
     setNumeroMulta(""); setFornecedorCnpj(""); setXmlOriginal(null); setDocumentoImportado(false);
-    setItensNota([]); setInputMode("manual");
+    setItensNota([]); setInputMode("manual"); setNotasImportadas([]);
     setComposition("geral"); setLinkedNfseId(null); setLinkedServicePaid(false);
     setPartsServiceLink(null); setServiceDialogOpen(false);
     setManualItemsEnabled(!!stockEntry); setNewItemDesc(""); setNewItemQtd("1"); setNewItemValor("");
@@ -674,20 +674,30 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialXml, initialXmls]);
 
+  const [notasImportadas, setNotasImportadas] = useState<ReturnType<typeof parseNfeXml>[]>([]);
+  const appendXmlRef = useRef(false);
   const handleXmlImport = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
+    const anexar = appendXmlRef.current && notasImportadas.length > 0;
+    appendXmlRef.current = false;
     (async () => {
       try {
-        const parsedList = (await Promise.all(files.map((f) => f.text()))).map((x) => parseNfeXml(x));
+        const novas = (await Promise.all(files.map((f) => f.text()))).map((x) => parseNfeXml(x));
+        const parsedList = anexar ? [...notasImportadas, ...novas] : novas;
         const seen = new Set<string>();
         const unique = parsedList.filter((p) => { const k = p.chave_nfe.replace(/\D/g, "") || p.numero_nota; if (seen.has(k)) return false; seen.add(k); return true; });
         const cnpjs = new Set(unique.map((p) => p.fornecedor_cnpj.replace(/\D/g, "")));
         if (cnpjs.size > 1) throw new Error("As notas selecionadas são de fornecedores diferentes. Uma despesa só pode juntar notas do mesmo fornecedor.");
+        if (anexar && unique.length === notasImportadas.length) throw new Error("Essa nota já foi adicionada a esta despesa.");
         const parsed = mergeNfeData(unique);
+        setNotasImportadas(unique);
         if (unique.length > 1) {
           const chaves = unique.map((p) => `NF ${p.numero_nota}: ${p.chave_nfe.replace(/\D/g, "")}`).join("\n");
-          setObservacoes((prev) => [prev, `Notas fiscais desta despesa:\n${chaves}`].filter(Boolean).join("\n"));
+          setObservacoes((prev) => {
+            const base = (prev || "").replace(/\n?Notas fiscais desta despesa:\n(NF .*(\n|$))*/g, "").trim();
+            return [base, `Notas fiscais desta despesa:\n${chaves}`].filter(Boolean).join("\n");
+          });
         }
         // Auto-fill description with item summaries
         const itemSummary = parsed.itens.length > 0
@@ -702,7 +712,13 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
         // Do NOT auto-select plano de contas from XML — let user choose manually
         setXmlOriginal(parsed.xml_original);
         setDocumentoImportado(true);
-        setItensNota(parsed.itens.map(i => ({ ...i, estoque: !!stockEntry })));
+        if (anexar) {
+          // Mantém os itens já trabalhados (rateio, estoque) e acrescenta só os da nova nota
+          const novosItens = mergeNfeData(unique.slice(notasImportadas.length)).itens;
+          setItensNota(prev => [...prev, ...novosItens.map(i => ({ ...i, estoque: !!stockEntry }))]);
+        } else {
+          setItensNota(parsed.itens.map(i => ({ ...i, estoque: !!stockEntry })));
+        }
         if (composition === "geral") setComposition("pecas");
         // Auto-enable items display for XML imports (non-maintenance)
         if (parsed.itens.length > 0) {
@@ -1408,10 +1424,22 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
           {inputMode === "xml" && (
             <div className="border-2 border-dashed rounded-lg p-4 text-center space-y-1.5">
               <Upload className="h-6 w-6 mx-auto text-muted-foreground" />
-              <p className="text-xs text-muted-foreground">XML da NF-e de peças (pode selecionar várias notas do mesmo fornecedor)</p>
+              <p className="text-xs text-muted-foreground">XML da NF-e de peças (várias notas do mesmo fornecedor, de uma vez ou uma por vez)</p>
               <input ref={fileInputRef} type="file" accept=".xml" multiple onChange={handleXmlImport} className="hidden" />
-              <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>{isEditing ? "Reimportar XML" : "Selecionar XML"}</Button>
-              {documentoImportado && <Badge variant="default" className="ml-2">Importado ✓</Badge>}
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <Button variant="outline" size="sm" onClick={() => { appendXmlRef.current = false; fileInputRef.current?.click(); }}>{isEditing || notasImportadas.length ? "Reimportar XML" : "Selecionar XML"}</Button>
+                {notasImportadas.length > 0 && (
+                  <Button variant="default" size="sm" className="gap-1" onClick={() => { appendXmlRef.current = true; fileInputRef.current?.click(); }}>
+                    <Plus className="h-3.5 w-3.5" /> Adicionar próxima nota
+                  </Button>
+                )}
+                {documentoImportado && <Badge variant="default">Importado ✓</Badge>}
+              </div>
+              {notasImportadas.length > 0 && (
+                <p className="text-[11px] text-muted-foreground">
+                  {notasImportadas.length} nota(s): {notasImportadas.map(n => `NF ${n.numero_nota}`).join(", ")}
+                </p>
+              )}
             </div>
           )}
 

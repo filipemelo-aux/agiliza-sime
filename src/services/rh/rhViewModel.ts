@@ -352,8 +352,11 @@ export function computeLiquido(input: {
   comissoes: number;
 }): number {
   const base = Number(input.salary || 0);
-  const liquido = base + Number(input.comissoes || 0) - Number(input.adiant || 0) - Number(input.descontos || 0);
-  return Math.round((Math.max(0, liquido) + Number(input.reembolsos || 0)) * 100) / 100;
+  // Conta corrente única: todos os créditos (salário, comissões, reembolsos)
+  // menos todos os débitos (vales, descontos); só o resultado final é travado em 0.
+  const liquido = base + Number(input.comissoes || 0) + Number(input.reembolsos || 0)
+    - Number(input.adiant || 0) - Number(input.descontos || 0);
+  return Math.round(Math.max(0, liquido) * 100) / 100;
 }
 
 // =============================================================
