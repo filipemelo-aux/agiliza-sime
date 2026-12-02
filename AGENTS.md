@@ -40,4 +40,4 @@
 - DataGrid column footers render in the same table tracks as body cells for exact total alignment, preserving legacy full-width footers otherwise.
 - Driver portal: CPF login via synthetic email; drivers lack tenant roles and use the service-role `driver-portal` function; unapproved `portal_status` blocks payment. Portal logos use global tenant branding via `branding`/`context`, not `useTenant` or CNPJ-specific assets; clear branding on CPF changes to avoid stale company logos.
 - CPF is canonical in `profiles.cnpj`; `driver_documents.cpf` is a trigger mirror, so read CPF from profiles.
-- Fleet vehicle dropdowns render options through `VehicleSelectGroups` (Cavalos → Utilitários → Implementos via `vehicleGroups.ts`), and their queries include unit_category/vehicle_type, so every plate picker groups the same way.
+- Plate dropdowns use `VehicleSelectGroups` (queries include unit_category/vehicle_type) so all pickers group alike.
