@@ -44,6 +44,7 @@ interface PaidItem {
   paid_at: string | null;
   due_date: string | null;
   creditor_name: string | null;
+  reembolso_nome?: string | null;
   source: "expense_payment" | "legacy" | "group";
   expense_id: string | null;
   forma_pagamento?: string | null;
@@ -205,6 +206,7 @@ export function FinancialPaid() {
           expenses:expense_id (
             descricao,
             favorecido_nome,
+            reembolso_colaborador_nome,
             data_vencimento,
             data_emissao,
             documento_fiscal_numero,
@@ -323,6 +325,7 @@ export function FinancialPaid() {
         paid_at: toDateOnly(p.data_pagamento),
         due_date: toDateOnly(resolvedInstallment?.data_vencimento || p.expenses?.data_vencimento || p.expenses?.data_emissao),
         creditor_name: p.expenses?.favorecido_nome || null,
+        reembolso_nome: p.expenses?.reembolso_colaborador_nome || null,
         source: "expense_payment" as const,
         expense_id: p.expense_id,
         forma_pagamento: p.forma_pagamento || null,
@@ -361,6 +364,7 @@ export function FinancialPaid() {
         paid_at: toDateOnly(first.data_pagamento),
         due_date: null,
         creditor_name: creditor,
+        reembolso_nome: payments.map((p: any) => p.expenses?.reembolso_colaborador_nome).filter(Boolean).join(" ") || null,
         source: "group" as const,
         expense_id: null,
         forma_pagamento: first.forma_pagamento || null,
@@ -411,6 +415,7 @@ export function FinancialPaid() {
         !search ||
         i.description.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(q) ||
         (i.creditor_name || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(q) ||
+        (i.reembolso_nome || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(q) ||
         (i.documento_fiscal_numero || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(q);
 
       let matchPeriodo = true;

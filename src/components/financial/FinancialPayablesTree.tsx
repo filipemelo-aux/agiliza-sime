@@ -199,7 +199,7 @@ export function FinancialPayablesTree() {
       if (statusFilter !== "all" && r.status !== statusFilter) return false;
       if (vehicleFilter !== "all" && r.expense.veiculo_id !== vehicleFilter) return false;
       if (q) {
-        const hay = `${r.expense.descricao} ${r.expense.favorecido_nome || ""} ${r.expense.veiculo_placa || ""}`.toLowerCase();
+        const hay = `${r.expense.descricao} ${r.expense.favorecido_nome || ""} ${(r.expense as any).reembolso_colaborador_nome || ""} ${r.expense.veiculo_placa || ""}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
         if (!hay.includes(q)) return false;
       }
       return true;
