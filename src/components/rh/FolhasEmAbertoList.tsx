@@ -433,16 +433,21 @@ export function FolhasEmAbertoList({ month, periodo, empresaId, userId, folhaAcc
     } finally { setActing(null); }
   };
 
-  const actions: ToolbarAction[] = [
-    { key: "resumo-folha", label: "Resumo da folha", icon: ClipboardList, mode: "always", onClick: imprimirResumo, disabled: loading || !!acting || linhas.length === 0 },
-    { key: "pagar", label: "Efetuar pagamento", icon: BadgeDollarSign, mode: "batch", className: "text-success", iconClassName: "text-success",
-      onClick: () => abrirPagamentoSelecionados(sel[0]?.motorista ?? false),
-      disabled: !folhaAccountId || !(pagaveis(true) || pagaveis(false)) },
-    { key: "visualizar", label: "Visualizar", icon: Eye, mode: "single", onClick: () => one && (one.motorista ? setFechamento(one) : setVisualizarFolha(one)), disabled: !one },
-    { key: "imprimir-acerto", label: "Imprimir acerto", icon: Printer, mode: "single", onClick: imprimirAcerto, disabled: acting === "acerto-pdf" || !one?.motorista },
-    { key: "imprimir-folha", label: "Imprimir folha de pagamento", icon: FileText, mode: "batch", onClick: handleSelectedReceipts, disabled: acting === "recibos" || sel.length === 0 || sel.some((l) => l.motorista) },
-    { key: "excluir", label: "Excluir", icon: Trash2, mode: "single", variant: "destructive", onClick: () => one && handleDeleteItem(one.folha, one.item), disabled: !one || !!acting || one.sit === "cancelada" },
-  ];
+  const acaoImprimirAcerto: ToolbarAction = { key: "imprimir-acerto", label: "Imprimir acerto", icon: Printer, mode: "single", onClick: imprimirAcerto, disabled: acting === "acerto-pdf" || !one?.motorista, priority: true };
+  const acaoResumo: ToolbarAction = { key: "resumo-folha", label: "Resumo da folha", icon: ClipboardList, mode: "always", onClick: imprimirResumo, disabled: loading || !!acting || linhas.length === 0 };
+  const acaoPagar: ToolbarAction = { key: "pagar", label: "Efetuar pagamento", icon: BadgeDollarSign, mode: "batch", className: "text-success", iconClassName: "text-success",
+    onClick: () => abrirPagamentoSelecionados(sel[0]?.motorista ?? false),
+    disabled: !folhaAccountId || !(pagaveis(true) || pagaveis(false)) };
+  const acaoVisualizar: ToolbarAction = { key: "visualizar", label: "Visualizar", icon: Eye, mode: "single", onClick: () => one && (one.motorista ? setFechamento(one) : setVisualizarFolha(one)), disabled: !one };
+  // Holerite: só faz sentido em seleção sem motoristas; fora disso fica oculta em vez de aparecer desativada.
+  const acaoHolerite: ToolbarAction = { key: "imprimir-folha", label: "Imprimir folha de pagamento", icon: FileText, mode: "batch", onClick: handleSelectedReceipts, disabled: acting === "recibos", hidden: sel.length === 0 || sel.some((l) => l.motorista) };
+  const acaoExcluir: ToolbarAction = { key: "excluir", label: "Excluir", icon: Trash2, mode: "single", variant: "destructive", onClick: () => one && handleDeleteItem(one.folha, one.item), disabled: !one || !!acting || one.sit === "cancelada" };
+
+  // 1 colaborador selecionado: imprimir acerto na posição principal, depois resumo e pagamento.
+  // Vários (ou nenhum): resumo dos selecionados/do período seguido de efetuar pagamento.
+  const actions: ToolbarAction[] = one
+    ? [acaoImprimirAcerto, acaoResumo, acaoPagar, acaoVisualizar, acaoHolerite, acaoExcluir]
+    : [acaoResumo, acaoPagar, acaoVisualizar, acaoHolerite, acaoExcluir];
 
   const money = (v: number, cls = "") => <span className={cn("tabular-nums", cls)}>{formatBRL(v)}</span>;
   const tot = (f: (i: FolhaItem) => number) => linhas.reduce((s, l) => s + f(l.item), 0);
