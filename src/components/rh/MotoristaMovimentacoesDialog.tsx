@@ -257,7 +257,7 @@ export function MotoristaMovimentacoesDialog({ colaborador, adiantExpenses, peri
               <p className="text-muted-foreground">
                 {lancar === "reembolso"
                   ? "Reembolsos nascem no Contas a Pagar com “Pago pelo colaborador (Reembolso)” marcado para este colaborador."
-                  : "Vales e adiantamentos nascem no Contas a Pagar, no plano de adiantamento, com este colaborador como favorecido."}
+                  : "Vales e adiantamentos nascem no Contas a Pagar e só ficam disponíveis aqui depois de totalmente quitados."}
               </p>
             )}
             {lancar === "comissao" && <ComissoesTab colaboradores={lista} periodo={periodo} onAdicionar={adicionarComissoes} />}

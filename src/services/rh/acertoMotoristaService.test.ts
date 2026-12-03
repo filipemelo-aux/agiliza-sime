@@ -45,13 +45,25 @@ describe("acerto do administrativo (mês de referência completo)", () => {
     const [row] = computePayrollRowsFromPeriodo({
       colaboradores: [colab],
       periodo: buildPeriodoMensal("2026-10"),
-      adiantamentos: [{ id: "a1", favorecido_id: "c1", valor_total: 500, valor_pago: 0 } as any],
+      adiantamentos: [{ id: "a1", favorecido_id: "c1", valor_total: 500, valor_pago: 500, status: "pago" } as any],
       comissoes: [],
       descontos: [{ id: "d1", colaborador_id: "c1", valor: 100 } as any],
       reembolsos: [{ id: "r1", reembolso_colaborador_id: "c1", valor_total: 200, valor_pago: 0 } as any],
     });
     expect(row.salario_base).toBe(3071.24);
     expect(row.liquido).toBeCloseTo(3071.24 + 200 - 500 - 100, 2);
+  });
+
+  it("não calcula vale em aberto mesmo se ele estiver em uma seleção antiga", () => {
+    const rows = computePayrollRowsFromPeriodo({
+      colaboradores: [colab],
+      periodo: buildPeriodoMensal("2026-10"),
+      adiantamentos: [{ id: "a-aberto", favorecido_id: "c1", valor_total: 60, valor_pago: 0, status: "pendente" } as any],
+      comissoes: [],
+      descontos: [],
+    });
+    expect(rows[0]?.adiantamentos).toBe(0);
+    expect(rows[0]?.adiantamentoExpenseIds).toEqual([]);
   });
 
   it("motorista na quinzena segue sem salário do cadastro (serviço passa salario 0)", () => {

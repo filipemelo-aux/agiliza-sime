@@ -12,7 +12,7 @@ import { dataOriginalDesconto, descricaoDesconto } from "@/lib/rh/descontoParcel
 import { fetchComissoes } from "./comissoesService";
 import { juntarSaldosFrete } from "./juntarSaldoFrete";
 import { fetchDescontosPendentesNoPeriodo } from "./descontosFolhaService";
-import { fetchReembolsosPendentesNoPeriodo, fetchValesAtePeriodo, type ReembolsoExpense } from "./rhFinancialService";
+import { fetchReembolsosPendentesNoPeriodo, fetchValesAtePeriodo, valeQuitado, type ReembolsoExpense } from "./rhFinancialService";
 import { rhSettings } from "./rhSettings";
 import { buildPeriodoMensal, buildPeriodoQuinzenal, computePayrollRowsFromPeriodo, periodoToMesReferencia } from "./rhViewModel";
 import { criarFolhaEmAberto, buscarFolhaComItens, excluirItemFolhaEmAberto, reabrirFolhaConfirmada } from "./folhasPagamentoService";
@@ -41,9 +41,6 @@ interface Fontes { comissoes: Comissao[]; descontos: DescontoFolha[]; reembolsos
 
 /** Quinzena (não mês completo): só ela estende as comissões até o prazo de fechamento. */
 const ehQuinzena = (p: PeriodoAcerto) => p.inicio.slice(8) !== "01" || p.fim.slice(8) === "15";
-
-export const valeQuitado = (e: { status?: string | null; valor_total?: number | null; valor_pago?: number | null }) =>
-  e.status === "pago" || (Number(e.valor_total || 0) > 0 && Number(e.valor_pago || 0) >= Number(e.valor_total || 0) - 0.005);
 
 async function carregarFontes(colabId: string, p: PeriodoAcerto, adiantExpenses: Expense[]): Promise<Fontes> {
   const limVales = limiteValesAcerto(p.inicio, p.fim);

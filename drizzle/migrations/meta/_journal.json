@@ -470,6 +470,20 @@
       "when": 1796306069319,
       "tag": "0066_acerto_links_cleanup",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1796307597098,
+      "tag": "0067_require_paid_driver_advances_in_settlements",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1796307647306,
+      "tag": "0068_make_advance_settlement_validation_consistent",
+      "breakpoints": true
     }
   ]
 }

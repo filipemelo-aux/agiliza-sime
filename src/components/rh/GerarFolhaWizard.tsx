@@ -669,8 +669,8 @@ function SelecaoStep({
         emptyText="Sem comissões pendentes neste período."
       />
 
-      <Bucket title="Adiantamentos / vales do período" tom="negative"
-        hint="Descontar integralmente nesta folha ou parcelar o débito nas próximas folhas"
+      <Bucket title="Adiantamentos / vales quitados do período" tom="negative"
+        hint="Somente vales totalmente pagos podem entrar na folha; desconte integralmente ou parcele nas próximas"
         items={adiantamentosFiltrados.map((e: Expense) => {
           const bruto = Number(e.valor_pago || e.valor_total || 0);
           const n = Math.max(1, Number(parcelasAdiant?.[e.id] || 1));
@@ -691,7 +691,7 @@ function SelecaoStep({
           };
         })}
         selected={selAdiant} onToggle={(id: string) => toggle(selAdiant, setSelAdiant, id)}
-        emptyText="Nenhum adiantamento neste período."
+        emptyText="Nenhum adiantamento quitado neste período."
       />
 
       <Bucket title="Descontos do período" tom="negative"

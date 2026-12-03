@@ -16,7 +16,7 @@
  *     − Σ(descontos pendentes do período)
  */
 import type { ColaboradorRH } from "./rhColaboradoresService";
-import type { ReembolsoExpense, Expense } from "./rhFinancialService";
+import { valeQuitado, type ReembolsoExpense, type Expense } from "./rhFinancialService";
 import type { Comissao } from "./comissoesService";
 import type { DescontoFolha } from "./descontosFolhaService";
 import { DEFAULT_RH_PERIOD_CONFIG, type RHPeriodConfig } from "@/lib/rhPeriodConfig";
@@ -256,7 +256,7 @@ export function computePayrollRowsFromPeriodo(input: {
 
   const advByColab = new Map<string, { total: number; ids: string[] }>();
   adiantamentos.forEach((e) => {
-    if (!e.favorecido_id) return;
+    if (!valeQuitado(e) || !e.favorecido_id) return;
     if (selectedAdiantamentoIds && !selectedAdiantamentoIds.has(e.id)) return;
     const cur = advByColab.get(e.favorecido_id) || { total: 0, ids: [] };
     const bruto = Number(e.valor_pago || e.valor_total || 0);

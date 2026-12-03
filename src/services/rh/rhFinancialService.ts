@@ -89,6 +89,9 @@ export async function fetchExpensesByColaborador(
  * Busca ADIANTAMENTOS por COMPETÊNCIA dentro da janela [inicio, fim] da folha.
  * Adiantamentos seguem a PRODUÇÃO do período (competência), não a data financeira.
  */
+export const valeQuitado = (e: { status?: string | null; valor_total?: number | null; valor_pago?: number | null }) =>
+  e.status === "pago" || (Number(e.valor_total || 0) > 0 && Number(e.valor_pago || 0) >= Number(e.valor_total || 0) - 0.005);
+
 export async function fetchAdiantamentosPagosNoPeriodo(
   colabIds: string[],
   adiantamentoAccountId: string,
@@ -106,7 +109,7 @@ export async function fetchAdiantamentosPagosNoPeriodo(
     .lte("data_competencia", fim)
     .order("data_competencia", { ascending: false });
   if (error) throw error;
-  return (data as any) || [];
+  return ((data as Expense[] | null) || []).filter(valeQuitado);
 }
 
 /**
