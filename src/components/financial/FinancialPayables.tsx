@@ -865,12 +865,15 @@ export function FinancialPayables() {
     } catch { toast.error("Erro ao baixar boleto"); }
   };
 
+  // Busca por texto procura em todas as contas em aberto, fora da janela do mês/aba.
+  const searching = search.trim().length > 0;
   const matchesPeriod = useCallback((date?: string | null) => {
+    if (searching) return true;
     if (!filterPeriodoInicio && !filterPeriodoFim) return true;
     if (!date) return false;
     return (!filterPeriodoInicio || date >= filterPeriodoInicio) &&
       (!filterPeriodoFim || date <= filterPeriodoFim);
-  }, [filterPeriodoInicio, filterPeriodoFim]);
+  }, [filterPeriodoInicio, filterPeriodoFim, searching]);
 
   const getExpenseDateRef = useCallback((item: Expense) => {
     return item.status === "pago"
@@ -879,7 +882,9 @@ export function FinancialPayables() {
   }, []);
 
   const matchesQuickFilter = useCallback((date?: string | null, status?: string) => {
-    if (!date || status === "pago") return false;
+    if (status === "pago") return false;
+    if (searching) return true;
+    if (!date) return false;
 
     const today = format(new Date(), "yyyy-MM-dd");
     const in7days = format(addDays(new Date(), 7), "yyyy-MM-dd");
@@ -890,7 +895,7 @@ export function FinancialPayables() {
     if (quickFilter === "atrasadas") return date < today;
 
     return true;
-  }, [quickFilter]);
+  }, [quickFilter, searching]);
 
   // Filtros comuns à grade, aos contadores e aos totais dos cartões.
   const matchesBaseFilters = useCallback((i: Expense) => {

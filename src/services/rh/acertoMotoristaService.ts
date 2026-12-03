@@ -42,6 +42,9 @@ interface Fontes { comissoes: Comissao[]; descontos: DescontoFolha[]; reembolsos
 /** Quinzena (não mês completo): só ela estende as comissões até o prazo de fechamento. */
 const ehQuinzena = (p: PeriodoAcerto) => p.inicio.slice(8) !== "01" || p.fim.slice(8) === "15";
 
+export const valeQuitado = (e: { status?: string | null; valor_total?: number | null; valor_pago?: number | null }) =>
+  e.status === "pago" || (Number(e.valor_total || 0) > 0 && Number(e.valor_pago || 0) >= Number(e.valor_total || 0) - 0.005);
+
 async function carregarFontes(colabId: string, p: PeriodoAcerto, adiantExpenses: Expense[]): Promise<Fontes> {
   const limVales = limiteValesAcerto(p.inicio, p.fim);
   const accountId = rhSettings.get().adiantamentoAccountId || adiantExpenses.find(e => e.plano_contas_id)?.plano_contas_id;
@@ -53,7 +56,8 @@ async function carregarFontes(colabId: string, p: PeriodoAcerto, adiantExpenses:
   ]);
   const reembIds = new Set(reembolsos.map((e) => e.id));
   // Despesa marcada como reembolso nunca é vale (evita contar o mesmo valor como entrada e saída).
-  const vales = historicoVales.filter((e: any) => e.favorecido_id === colabId && !reembIds.has(e.id) && !e.reembolso_colaborador_id && !e.is_reembolso
+  // Vale/adiantamento só entra no acerto depois de quitado (dinheiro efetivamente entregue).
+  const vales = historicoVales.filter((e: any) => valeQuitado(e) && e.favorecido_id === colabId && !reembIds.has(e.id) && !e.reembolso_colaborador_id && !e.is_reembolso
     && !!e.data_emissao && String(e.data_pagamento || e.data_emissao).slice(0, 10) <= limVales);
   return { comissoes, descontos, reembolsos, vales };
 }
@@ -289,7 +293,7 @@ export async function loadMovimentosDoAcerto(colabId: string, inicio: string): P
   };
   const [coms, exps, descs] = await Promise.all([
     q("comissoes", "*", ids("comissao")),
-    q("expenses", "id, descricao, valor_total, data_emissao, data_pagamento, data_competencia", ids("expense")),
+    q("expenses", "id, descricao, valor_total, data_emissao, data_pagamento, data_competencia, deleted_at", ids("expense")).then((l) => l.filter((e) => !e.deleted_at)),
     q("descontos_folha", "*", ids("desconto")),
   ]);
   const list: MovMotorista[] = [

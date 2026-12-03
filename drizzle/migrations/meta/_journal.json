@@ -463,6 +463,13 @@
       "when": 1796218417205,
       "tag": "0065_expense_items_veiculo",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1796306069319,
+      "tag": "0066_acerto_links_cleanup",
+      "breakpoints": true
     }
   ]
 }

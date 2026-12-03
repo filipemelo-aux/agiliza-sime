@@ -29,7 +29,7 @@ import { loadMovimentosEDisponiveis } from "./acertoMotoristaService";
 const period = { inicio: "2026-11-01", fim: "2026-11-15", month: "2026-11" };
 const expense = (id: string, colab: string, date = "2026-09-10") => ({
   id, favorecido_id: colab, plano_contas_id: "adv", data_emissao: date,
-  data_pagamento: date, valor_total: 300, descricao: "Vale anterior", deleted_at: null,
+  data_pagamento: date, valor_total: 300, valor_pago: 300, status: "pago", descricao: "Vale anterior", deleted_at: null,
 });
 
 beforeEach(() => { state.tables = {}; });
