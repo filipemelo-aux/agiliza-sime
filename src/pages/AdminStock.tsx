@@ -1,13 +1,13 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Package, PackagePlus, PackageMinus, Boxes, AlertTriangle, BadgeDollarSign, Search, Trash2 } from "lucide-react";
+import { Package, PackagePlus, PackageMinus, Boxes, AlertTriangle, BadgeDollarSign, Search, Trash2, History, Printer } from "lucide-react";
 import { AdminLayout } from "@/components/AdminLayout";
 import { PageTitle } from "@/components/PageTitle";
 import { SummaryCard } from "@/components/SummaryCard";
 import { GlobalToolbar } from "@/components/ui/global-toolbar";
 import { DataGrid, DataGridColumn } from "@/components/ui/data-grid";
 import { SearchFilterCard, FilterField } from "@/components/ui/search-filter-card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { printStockReport } from "@/lib/stock/printStockReport";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -36,7 +36,8 @@ export default function AdminStock() {
   const { user, loading: authLoading } = useAuth() as any;
   const qc = useQueryClient();
   const { confirm, ConfirmDialog } = useConfirmDialog();
-  const [tab, setTab] = useState("saldos");
+  const [movOpen, setMovOpen] = useState(false);
+  const [movSearch, setMovSearch] = useState("");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [movSelected, setMovSelected] = useState<Set<string>>(new Set());
@@ -84,7 +85,8 @@ export default function AdminStock() {
   const term = search.trim().toLowerCase();
   const itemName = useMemo(() => new Map(rows.map((r) => [r.id, r.descricao])), [rows]);
   const filteredRows = rows.filter((r) => !term || r.descricao.toLowerCase().includes(term) || (r.codigo || "").toLowerCase().includes(term));
-  const filteredMovs = movs.filter((m) => !term || (itemName.get(m.stock_item_id) || "").toLowerCase().includes(term) || (m.vehicles?.plate || "").toLowerCase().includes(term));
+  const mterm = movSearch.trim().toLowerCase();
+  const filteredMovs = movs.filter((m) => !mterm || (itemName.get(m.stock_item_id) || "").toLowerCase().includes(mterm) || (m.vehicles?.plate || "").toLowerCase().includes(term));
 
   const totais = useMemo(() => ({
     itens: rows.filter((r) => r.saldo > 0).length,
@@ -142,7 +144,7 @@ export default function AdminStock() {
           <FilterField label="Busca" className="min-w-[210px] flex-1">
             <div className="relative w-full">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-              <Input placeholder="Peça, código ou placa" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-8 h-8 text-xs" />
+              <Input placeholder="Peça ou código" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-8 h-8 text-xs" />
             </div>
           </FilterField>
         </SearchFilterCard>
@@ -151,27 +153,16 @@ export default function AdminStock() {
           actions={[
             { key: "new", label: "Nova entrada no estoque", icon: PackagePlus, mode: "always", onClick: () => setAskPayable(true) },
             { key: "out", label: "Saída / aplicação em veículo", icon: PackageMinus, mode: "always", onClick: () => setMovMode("saida") },
-            ...(tab === "movimentacoes" ? [{ key: "del", label: "Excluir movimentação", icon: Trash2, mode: "single" as const, disabled: !selMov, onClick: deleteMov }] : []),
+            { key: "movs", label: "Movimentações", icon: History, mode: "always", onClick: () => { setMovSelected(new Set()); setMovOpen(true); } },
+            { key: "print", label: "Imprimir relatório do estoque", icon: Printer, mode: "always", disabled: selected.size > 0 || filteredRows.length === 0, onClick: () => printStockReport(filteredRows, search.trim() || undefined) },
           ]}
-          selectedCount={tab === "saldos" ? selected.size : movSelected.size}
+          selectedCount={selected.size}
         />
 
-        <Tabs value={tab} onValueChange={setTab}>
-          <TabsList>
-            <TabsTrigger value="saldos"><Package className="h-3.5 w-3.5 mr-1" />Saldos</TabsTrigger>
-            <TabsTrigger value="movimentacoes">Movimentações</TabsTrigger>
-          </TabsList>
-          <TabsContent value="saldos">
-            <DataGrid rows={filteredRows} columns={itemCols} rowId={(r) => r.id} selected={selected} onSelectedChange={setSelected} singleSelection
-              loading={itemsQ.isLoading || movsQ.isLoading} emptyMessage={itemsQ.error ? "Não foi possível carregar o estoque" : "Nenhuma peça no estoque"}
-              rowClassName={(r) => rowToneClass(r.estoque_minimo > 0 && r.saldo < r.estoque_minimo ? "pending" : r.saldo < 0 ? "overdue" : "neutral")} />
-            <StatusLegend className="px-1 mt-2" items={[{ tone: "pending", label: "Abaixo do mínimo" }, { tone: "overdue", label: "Saldo negativo" }]} />
-          </TabsContent>
-          <TabsContent value="movimentacoes">
-            <DataGrid rows={filteredMovs} columns={movCols} rowId={(m) => m.id} selected={movSelected} onSelectedChange={setMovSelected} singleSelection
-              loading={movsQ.isLoading} emptyMessage={movsQ.error ? "Não foi possível carregar as movimentações" : "Nenhuma movimentação"} minWidth={900} />
-          </TabsContent>
-        </Tabs>
+        <DataGrid rows={filteredRows} columns={itemCols} rowId={(r) => r.id} selected={selected} onSelectedChange={setSelected} singleSelection
+          loading={itemsQ.isLoading || movsQ.isLoading} emptyMessage={itemsQ.error ? "Não foi possível carregar o estoque" : "Nenhuma peça no estoque"}
+          rowClassName={(r) => rowToneClass(r.estoque_minimo > 0 && r.saldo < r.estoque_minimo ? "pending" : r.saldo < 0 ? "overdue" : "neutral")} />
+        <StatusLegend className="px-1 mt-2" items={[{ tone: "pending", label: "Abaixo do mínimo" }, { tone: "overdue", label: "Saldo negativo" }]} />
       </div>
 
       <Dialog open={askPayable} onOpenChange={setAskPayable}>
@@ -188,6 +179,24 @@ export default function AdminStock() {
             <Button variant="outline" onClick={() => { setAskPayable(false); setMovMode("entrada"); }}>Não, só estoque</Button>
             <Button onClick={() => { setAskPayable(false); setExpenseOpen(true); }}>Sim, gerar conta a pagar</Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={movOpen} onOpenChange={setMovOpen}>
+        <DialogContent className="max-w-6xl">
+          <DialogHeader>
+            <DialogTitle>Movimentações do estoque</DialogTitle>
+            <DialogDescription>Entradas, saídas e ajustes de todas as peças.</DialogDescription>
+          </DialogHeader>
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+              <Input placeholder="Buscar por peça ou placa" value={movSearch} onChange={(e) => setMovSearch(e.target.value)} className="pl-8 h-8 text-xs" />
+            </div>
+            <Button variant="outline" disabled={!selMov} onClick={deleteMov} className="text-destructive"><Trash2 className="h-4 w-4 mr-1" />Excluir</Button>
+          </div>
+          <DataGrid rows={filteredMovs} columns={movCols} rowId={(m) => m.id} selected={movSelected} onSelectedChange={setMovSelected} singleSelection
+            loading={movsQ.isLoading} emptyMessage={movsQ.error ? "Não foi possível carregar as movimentações" : "Nenhuma movimentação"} minWidth={900} />
         </DialogContent>
       </Dialog>
 
