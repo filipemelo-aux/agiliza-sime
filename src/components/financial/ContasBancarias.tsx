@@ -29,6 +29,9 @@ function F({ label, children, className = "" }: { label: string; children: React
   return <div className={`space-y-1 ${className}`}><Label className="text-xs">{label}</Label>{children}</div>;
 }
 
+const fmtCnpj = (v?: string | null) => { const d = String(v ?? "").replace(/\D/g, ""); return d.length === 14 ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") : d; };
+/** Rótulo da empresa com tipo (Matriz/Filial) e CNPJ, para distinguir estabelecimentos de mesma razão social. */
+const empLabel = (e: any) => `${e.type === "matriz" ? "Matriz" : e.type === "filial" ? "Filial" : ""}${e.type ? " · " : ""}${e.razao_social}${e.cnpj ? ` — CNPJ ${fmtCnpj(e.cnpj)}` : ""}`;
 /** Cadastro de contas bancárias da empresa e, opcionalmente, a configuração de cobrança (boleto) de cada conta. */
 export function ContasBancarias() {
   const qc = useQueryClient();
@@ -62,7 +65,7 @@ export function ContasBancarias() {
     },
   });
   const liberados: string[] = tenant?.layouts_boleto ?? ["sicoob_240"];
-  const empNome = useMemo(() => new Map((empQ.data ?? []).map((e: any) => [e.id, e.razao_social])), [empQ.data]);
+  const empNome = useMemo(() => new Map((empQ.data ?? []).map((e: any) => [e.id, empLabel(e)])), [empQ.data]);
 
   const abrir = (c?: Conta) => {
     const cfg = c ? cfgQ.data?.find((x) => x.conta_bancaria_id === c.id) : undefined;
@@ -174,7 +177,7 @@ export function ContasBancarias() {
                 <F label="Empresa">
                   <Select disabled={ro} value={edit.conta.empresa_id} onValueChange={(v) => setConta("empresa_id", v)}>
                     <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Selecione" /></SelectTrigger>
-                    <SelectContent>{(empQ.data ?? []).map((e: any) => <SelectItem key={e.id} value={e.id}>{e.razao_social}</SelectItem>)}</SelectContent>
+                    <SelectContent>{(empQ.data ?? []).map((e: any) => <SelectItem key={e.id} value={e.id}>{empLabel(e)}</SelectItem>)}</SelectContent>
                   </Select>
                 </F>
                 <F label="Código do banco"><Input className="h-9 text-xs" disabled={ro} value={edit.conta.banco_codigo} onChange={(e) => setConta("banco_codigo", e.target.value.replace(/\D/g, "").slice(0, 3))} placeholder="033" /></F>
