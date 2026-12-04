@@ -169,27 +169,27 @@ export function ContasBancarias() {
           {edit && (
             <Tabs defaultValue="conta">
               <TabsList><TabsTrigger value="conta">Conta</TabsTrigger><TabsTrigger value="cobranca">Cobrança / Boleto</TabsTrigger></TabsList>
-              <TabsContent value="conta" className="grid grid-cols-6 gap-2 pt-2">
-                <F label="Nome da conta" className="col-span-3"><Input className="h-9 text-xs" disabled={ro} value={edit.conta.nome} onChange={(e) => setConta("nome", e.target.value)} placeholder="Ex.: Santander Matriz" /></F>
-                <F label="Empresa" className="col-span-3">
+              <TabsContent value="conta" className="space-y-2 pt-2">
+                <F label="Nome da conta"><Input className="h-9 text-xs" disabled={ro} value={edit.conta.nome} onChange={(e) => setConta("nome", e.target.value)} placeholder="Ex.: Santander Matriz" /></F>
+                <F label="Empresa">
                   <Select disabled={ro} value={edit.conta.empresa_id} onValueChange={(v) => setConta("empresa_id", v)}>
                     <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Selecione" /></SelectTrigger>
                     <SelectContent>{(empQ.data ?? []).map((e: any) => <SelectItem key={e.id} value={e.id}>{e.razao_social}</SelectItem>)}</SelectContent>
                   </Select>
                 </F>
-                <F label="Código do banco" className="col-span-2"><Input className="h-9 text-xs" disabled={ro} value={edit.conta.banco_codigo} onChange={(e) => setConta("banco_codigo", e.target.value.replace(/\D/g, "").slice(0, 3))} placeholder="033" /></F>
-                <F label="Banco" className="col-span-4"><Input className="h-9 text-xs" disabled={ro} value={edit.conta.banco} onChange={(e) => setConta("banco", e.target.value)} placeholder="Santander" /></F>
-                <F label="Agência" className="col-span-2"><Input className="h-9 text-xs" disabled={ro} value={edit.conta.agencia} onChange={(e) => setConta("agencia", e.target.value)} /></F>
-                <F label="Dígito" className="col-span-1"><Input className="h-9 text-xs" disabled={ro} value={edit.conta.agencia_dv} onChange={(e) => setConta("agencia_dv", e.target.value.slice(0, 1))} /></F>
-                <F label="Conta" className="col-span-2"><Input className="h-9 text-xs" disabled={ro} value={edit.conta.conta} onChange={(e) => setConta("conta", e.target.value)} /></F>
-                <F label="Dígito" className="col-span-1"><Input className="h-9 text-xs" disabled={ro} value={edit.conta.conta_dv} onChange={(e) => setConta("conta_dv", e.target.value.slice(0, 1))} /></F>
-                <div className="col-span-6 flex items-center gap-2 pt-1"><Switch disabled={ro} checked={edit.conta.ativo} onCheckedChange={(v) => setConta("ativo", v)} /><span className="text-xs">Conta ativa</span></div>
+                <F label="Código do banco"><Input className="h-9 text-xs" disabled={ro} value={edit.conta.banco_codigo} onChange={(e) => setConta("banco_codigo", e.target.value.replace(/\D/g, "").slice(0, 3))} placeholder="033" /></F>
+                <F label="Banco"><Input className="h-9 text-xs" disabled={ro} value={edit.conta.banco} onChange={(e) => setConta("banco", e.target.value)} placeholder="Santander" /></F>
+                <F label="Agência"><Input className="h-9 text-xs" disabled={ro} value={edit.conta.agencia} onChange={(e) => setConta("agencia", e.target.value)} /></F>
+                <F label="Dígito da agência"><Input className="h-9 text-xs" disabled={ro} value={edit.conta.agencia_dv} onChange={(e) => setConta("agencia_dv", e.target.value.slice(0, 1))} /></F>
+                <F label="Conta"><Input className="h-9 text-xs" disabled={ro} value={edit.conta.conta} onChange={(e) => setConta("conta", e.target.value)} /></F>
+                <F label="Dígito da conta"><Input className="h-9 text-xs" disabled={ro} value={edit.conta.conta_dv} onChange={(e) => setConta("conta_dv", e.target.value.slice(0, 1))} /></F>
+                <div className="flex items-center gap-2 pt-1"><Switch disabled={ro} checked={edit.conta.ativo} onCheckedChange={(v) => setConta("ativo", v)} /><span className="text-xs">Conta ativa</span></div>
               </TabsContent>
               <TabsContent value="cobranca" className="space-y-2 pt-2">
                 <div className="flex items-center gap-2"><Switch disabled={ro || !!edit.cfg.id} checked={edit.temCobranca} onCheckedChange={(v) => setEdit((p) => p && { ...p, temCobranca: v })} /><span className="text-xs">Esta conta emite boletos</span></div>
                 {edit.temCobranca && (
-                  <div className="grid grid-cols-6 gap-2">
-                    <F label="Layout do arquivo remessa" className="col-span-6">
+                  <div className="space-y-2">
+                    <F label="Layout do arquivo remessa">
                       <Select disabled={ro} value={edit.cfg.layout} onValueChange={(v) => setCfg("layout", v)}>
                         <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Selecione o layout combinado com o banco" /></SelectTrigger>
                         <SelectContent>
@@ -201,25 +201,25 @@ export function ContasBancarias() {
                         </SelectContent>
                       </Select>
                     </F>
-                    <F label="Beneficiário" className="col-span-4"><Input className="h-9 text-xs" disabled={ro} value={edit.cfg.beneficiario_nome} onChange={(e) => setCfg("beneficiario_nome", e.target.value)} /></F>
-                    <F label="CNPJ do beneficiário" className="col-span-2"><Input className="h-9 text-xs" disabled={ro} value={edit.cfg.beneficiario_cnpj} onChange={(e) => setCfg("beneficiario_cnpj", e.target.value)} /></F>
-                    <F label="Código do beneficiário" className="col-span-2"><Input className="h-9 text-xs" disabled={ro} value={edit.cfg.codigo_beneficiario} onChange={(e) => setCfg("codigo_beneficiario", e.target.value)} /></F>
+                    <F label="Beneficiário"><Input className="h-9 text-xs" disabled={ro} value={edit.cfg.beneficiario_nome} onChange={(e) => setCfg("beneficiario_nome", e.target.value)} /></F>
+                    <F label="CNPJ do beneficiário"><Input className="h-9 text-xs" disabled={ro} value={edit.cfg.beneficiario_cnpj} onChange={(e) => setCfg("beneficiario_cnpj", e.target.value)} /></F>
+                    <F label="Código do beneficiário"><Input className="h-9 text-xs" disabled={ro} value={edit.cfg.codigo_beneficiario} onChange={(e) => setCfg("codigo_beneficiario", e.target.value)} /></F>
                     {String(edit.cfg.layout).startsWith("santander") && (
-                      <F label="Código de transmissão" className="col-span-4"><Input className="h-9 text-xs" disabled={ro} value={edit.cfg.codigo_transmissao ?? ""} onChange={(e) => setCfg("codigo_transmissao", e.target.value)} placeholder="20 dígitos informados pelo banco" /></F>
+                      <F label="Código de transmissão"><Input className="h-9 text-xs" disabled={ro} value={edit.cfg.codigo_transmissao ?? ""} onChange={(e) => setCfg("codigo_transmissao", e.target.value)} placeholder="20 dígitos informados pelo banco" /></F>
                     )}
-                    <F label="Carteira" className="col-span-2"><Input className="h-9 text-xs" disabled={ro} value={edit.cfg.carteira} onChange={(e) => setCfg("carteira", e.target.value)} placeholder={String(edit.cfg.layout).startsWith("santander") ? "101" : "1"} /></F>
-                    <F label={String(edit.cfg.layout).startsWith("santander") ? "Código da carteira no arquivo" : "Modalidade"} className="col-span-2"><Input className="h-9 text-xs" disabled={ro} value={edit.cfg.modalidade} onChange={(e) => setCfg("modalidade", e.target.value)} placeholder={String(edit.cfg.layout).startsWith("santander") ? "5" : "01"} /></F>
-                    <F label="Espécie" className="col-span-1"><Input className="h-9 text-xs" disabled={ro} value={edit.cfg.especie_titulo} onChange={(e) => setCfg("especie_titulo", e.target.value)} /></F>
-                    <F label="Aceite" className="col-span-1"><Input className="h-9 text-xs" disabled={ro} value={edit.cfg.aceite} onChange={(e) => setCfg("aceite", e.target.value.toUpperCase().slice(0, 1))} /></F>
-                    <F label="Juros ao mês (%)" className="col-span-2"><Input type="number" step="0.01" className="h-9 text-xs" disabled={ro} value={edit.cfg.juros_percentual} onChange={(e) => setCfg("juros_percentual", e.target.value)} /></F>
-                    <F label="Multa (%)" className="col-span-2"><Input type="number" step="0.01" className="h-9 text-xs" disabled={ro} value={edit.cfg.multa_percentual} onChange={(e) => setCfg("multa_percentual", e.target.value)} /></F>
-                    <F label="Protesto (dias, 0 = não)" className="col-span-2"><Input type="number" className="h-9 text-xs" disabled={ro} value={edit.cfg.protesto_dias} onChange={(e) => setCfg("protesto_dias", e.target.value)} /></F>
-                    <div className="col-span-6 rounded-md bg-muted/50 px-3 py-2 text-[11px] text-muted-foreground">
+                    <F label="Carteira"><Input className="h-9 text-xs" disabled={ro} value={edit.cfg.carteira} onChange={(e) => setCfg("carteira", e.target.value)} placeholder={String(edit.cfg.layout).startsWith("santander") ? "101" : "1"} /></F>
+                    <F label={String(edit.cfg.layout).startsWith("santander") ? "Código da carteira no arquivo" : "Modalidade"}><Input className="h-9 text-xs" disabled={ro} value={edit.cfg.modalidade} onChange={(e) => setCfg("modalidade", e.target.value)} placeholder={String(edit.cfg.layout).startsWith("santander") ? "5" : "01"} /></F>
+                    <F label="Espécie"><Input className="h-9 text-xs" disabled={ro} value={edit.cfg.especie_titulo} onChange={(e) => setCfg("especie_titulo", e.target.value)} /></F>
+                    <F label="Aceite"><Input className="h-9 text-xs" disabled={ro} value={edit.cfg.aceite} onChange={(e) => setCfg("aceite", e.target.value.toUpperCase().slice(0, 1))} /></F>
+                    <F label="Juros ao mês (%)"><Input type="number" step="0.01" className="h-9 text-xs" disabled={ro} value={edit.cfg.juros_percentual} onChange={(e) => setCfg("juros_percentual", e.target.value)} /></F>
+                    <F label="Multa (%)"><Input type="number" step="0.01" className="h-9 text-xs" disabled={ro} value={edit.cfg.multa_percentual} onChange={(e) => setCfg("multa_percentual", e.target.value)} /></F>
+                    <F label="Protesto (dias, 0 = não)"><Input type="number" className="h-9 text-xs" disabled={ro} value={edit.cfg.protesto_dias} onChange={(e) => setCfg("protesto_dias", e.target.value)} /></F>
+                    <div className="rounded-md bg-muted/50 px-3 py-2 text-[11px] text-muted-foreground">
                       {edit.cfg.id
                         ? <>Último nosso número: <b>{edit.cfg.ultimo_nosso_numero}</b> · Última remessa: <b>{edit.cfg.ultimo_nsa}</b>. A numeração é ajustada somente pelo SuperAdmin.</>
                         : <>A numeração começa do zero; se a conta já emitia boletos em outro sistema, peça ao SuperAdmin para ajustar o último nosso número e a última remessa.</>}
                     </div>
-                    <div className="col-span-6 flex items-center gap-2"><Switch disabled={ro} checked={!!edit.cfg.ativo} onCheckedChange={(v) => setCfg("ativo", v)} /><span className="text-xs">Cobrança ativa</span></div>
+                    <div className="flex items-center gap-2"><Switch disabled={ro} checked={!!edit.cfg.ativo} onCheckedChange={(v) => setCfg("ativo", v)} /><span className="text-xs">Cobrança ativa</span></div>
                   </div>
                 )}
               </TabsContent>
