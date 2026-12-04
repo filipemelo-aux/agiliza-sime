@@ -18,6 +18,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { fetchAllRows } from "@/lib/fetchAllRows";
 import { computeStockBalances, signedQty } from "@/lib/stock/stockBalance";
+import { movimentoOrigem } from "@/lib/stock/movOrigem";
 import { formatCurrency } from "@/lib/masks";
 import { formatDateBR } from "@/lib/date";
 import { toast } from "@/lib/notice";
@@ -119,16 +120,19 @@ export default function AdminStock() {
     { key: "valor", header: "Valor em estoque", cell: (r) => formatCurrency(r.valorEstoque), sortValue: (r) => r.valorEstoque, align: "right", width: "140px" },
     { key: "ultima", header: "Última mov.", cell: (r) => (r.ultima ? formatDateBR(r.ultima) : "—"), sortValue: (r) => r.ultima, width: "110px" },
   ];
+  // Cada coluna na largura do próprio texto: nenhuma linha quebra.
+  const NOWRAP = "whitespace-nowrap";
   const movCols: DataGridColumn<MovRow>[] = [
-    { key: "data", header: "Data", cell: (m) => formatDateBR(m.data), sortValue: (m) => m.data + m.created_at, width: "100px" },
-    { key: "tipo", header: "Tipo", cell: (m) => TIPO_LABEL[m.tipo], sortValue: (m) => m.tipo, width: "80px" },
-    { key: "item", header: "Peça", cell: (m) => itemName.get(m.stock_item_id) || "—", sortValue: (m) => itemName.get(m.stock_item_id) || "" },
-    { key: "qtd", header: "Qtd", cell: (m) => num(signedQty(m)), align: "right", width: "80px" },
-    { key: "vu", header: "Custo unit.", cell: (m) => (m.valor_unitario ? formatCurrency(m.valor_unitario) : "—"), align: "right", width: "110px" },
-    { key: "placa", header: "Placa", cell: (m) => m.vehicles?.plate || "—", sortValue: (m) => m.vehicles?.plate || "", width: "90px" },
-    { key: "km", header: "KM", cell: (m) => (m.km ? num(Number(m.km)) : "—"), align: "right", width: "100px" },
-    { key: "origem", header: "Origem / observação", cell: (m) => [m.expense_id ? "Conta a pagar" : null, m.profiles?.full_name, m.observacoes].filter(Boolean).join(" — ") },
+    { key: "data", header: "Data", cell: (m) => formatDateBR(m.data), sortValue: (m) => m.data + m.created_at, width: "100px", className: NOWRAP },
+    { key: "tipo", header: "Tipo", cell: (m) => TIPO_LABEL[m.tipo], sortValue: (m) => m.tipo, width: "76px", className: NOWRAP },
+    { key: "item", header: "Peça", cell: (m) => itemName.get(m.stock_item_id) || "—", sortValue: (m) => itemName.get(m.stock_item_id) || "", width: "420px", className: NOWRAP },
+    { key: "qtd", header: "Qtd", cell: (m) => num(signedQty(m)), align: "right", width: "64px", className: NOWRAP },
+    { key: "vu", header: "Custo unit.", cell: (m) => (m.valor_unitario ? formatCurrency(m.valor_unitario) : "—"), align: "right", width: "134px", className: NOWRAP },
+    { key: "placa", header: "Placa", cell: (m) => m.vehicles?.plate || "—", sortValue: (m) => m.vehicles?.plate || "", width: "84px", className: NOWRAP },
+    { key: "km", header: "KM", cell: (m) => (m.km ? num(Number(m.km)) : "—"), align: "right", width: "60px", className: NOWRAP },
+    { key: "origem", header: "Origem / observação", cell: (m) => movimentoOrigem({ expense_id: m.expense_id, fornecedor: m.profiles?.full_name, observacoes: m.observacoes }), width: "500px", className: NOWRAP },
   ];
+  const MOV_MIN_WIDTH = 32 + 100 + 76 + 420 + 64 + 134 + 84 + 60 + 500;
 
   return (
     <AdminLayout>
@@ -183,7 +187,7 @@ export default function AdminStock() {
       </Dialog>
 
       <Dialog open={movOpen} onOpenChange={setMovOpen}>
-        <DialogContent className="max-w-6xl">
+        <DialogContent className="max-w-[min(1500px,96vw)]">
           <DialogHeader>
             <DialogTitle>Movimentações do estoque</DialogTitle>
             <DialogDescription>Entradas, saídas e ajustes de todas as peças.</DialogDescription>
@@ -196,7 +200,8 @@ export default function AdminStock() {
             <Button variant="outline" disabled={!selMov} onClick={deleteMov} className="text-destructive"><Trash2 className="h-4 w-4 mr-1" />Excluir</Button>
           </div>
           <DataGrid rows={filteredMovs} columns={movCols} rowId={(m) => m.id} selected={movSelected} onSelectedChange={setMovSelected} singleSelection
-            loading={movsQ.isLoading} emptyMessage={movsQ.error ? "Não foi possível carregar as movimentações" : "Nenhuma movimentação"} minWidth={900} />
+            loading={movsQ.isLoading} emptyMessage={movsQ.error ? "Não foi possível carregar as movimentações" : "Nenhuma movimentação"}
+            minWidth={MOV_MIN_WIDTH} tableClassName="data-grid-table--exact" tableLayout="fixed" maxHeight="62vh" />
         </DialogContent>
       </Dialog>
 

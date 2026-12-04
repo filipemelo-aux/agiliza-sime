@@ -229,6 +229,16 @@
       table-layout: fixed;
     }
 
+    /* Grades de uma linha só: aqui a largura precisa ser absoluta, senão o
+       navegador resolve as colunas sobre os 100% do contêiner e espreme a
+       coluna mais larga (texto cortado). */
+    .data-grid-table--exact {
+      width: var(--data-grid-min-width, 900px) !important;
+      min-width: var(--data-grid-min-width, 900px) !important;
+      max-width: none !important;
+      table-layout: fixed;
+    }
+
     /* Prevent text overflow across all cells in fixed-layout grids */
     .data-grid-table th,
     .data-grid-table td {
@@ -327,14 +337,14 @@
 
 
 
-    .data-grid-table th[data-column-key="data"],
-    .data-grid-table td[data-column-key="data"],
-    .data-grid-table th[data-column-key="bomPara"],
-    .data-grid-table td[data-column-key="bomPara"],
-    .data-grid-table th[data-column-key="paid_at"],
-    .data-grid-table td[data-column-key="paid_at"],
-    .data-grid-table th[data-column-key="due_date"],
-    .data-grid-table td[data-column-key="due_date"] {
+    .data-grid-table:not(.data-grid-table--exact) th[data-column-key="data"],
+    .data-grid-table:not(.data-grid-table--exact) td[data-column-key="data"],
+    .data-grid-table:not(.data-grid-table--exact) th[data-column-key="bomPara"],
+    .data-grid-table:not(.data-grid-table--exact) td[data-column-key="bomPara"],
+    .data-grid-table:not(.data-grid-table--exact) th[data-column-key="paid_at"],
+    .data-grid-table:not(.data-grid-table--exact) td[data-column-key="paid_at"],
+    .data-grid-table:not(.data-grid-table--exact) th[data-column-key="due_date"],
+    .data-grid-table:not(.data-grid-table--exact) td[data-column-key="due_date"] {
       width: 96px !important;
     }
 
@@ -360,8 +370,8 @@
       width: 88px !important;
     }
 
-    .data-grid-table th[data-column-key="origem"],
-    .data-grid-table td[data-column-key="origem"] {
+    .data-grid-table:not(.data-grid-table--exact) th[data-column-key="origem"],
+    .data-grid-table:not(.data-grid-table--exact) td[data-column-key="origem"] {
       width: 80px !important;
     }
 
@@ -619,6 +629,17 @@
       opacity: 1; 
       transform: scale(1); 
     }
+  }
+
+  /* Grades que precisam de cada registro em uma única linha (ex.: Movimentações
+     do estoque): a tabela recebe exatamente a largura das colunas declaradas,
+     então nenhuma coluna é espremida e o contêiner rola na horizontal.
+     Fica dentro desta camada, depois das regras de desktop, para vencê-las. */
+  .data-grid-table--exact {
+    width: var(--data-grid-min-width, 900px) !important;
+    min-width: var(--data-grid-min-width, 900px) !important;
+    max-width: none !important;
+    table-layout: fixed !important;
   }
 }
 
