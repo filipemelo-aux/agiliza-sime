@@ -14,6 +14,7 @@ import { fuelAccountCode, DEFAULT_FUEL_ACCOUNT_CODE } from "@/lib/fuelAccount";
 interface Fueling {
   id: string;
   posto_combustivel: string | null;
+  fornecedor_id?: string | null;
   valor_total: number;
   data_abastecimento: string;
   veiculo_id: string;
@@ -39,9 +40,17 @@ export function GeneratePayablesDialog({ open, onOpenChange, selectedFuelings, e
 
   const handleGenerate = async () => {
     if (!dueDate) return toast.error("Informe a data de vencimento");
+    // Fatura de abastecimento sempre ligada ao fornecedor do cadastro (nunca só o nome digitado)
+    const semFornecedor = selectedFuelings.filter(f => !f.fornecedor_id);
+    if (semFornecedor.length > 0) {
+      return toast.error(`${semFornecedor.length} abastecimento(s) sem posto do cadastro. Edite-os e escolha o posto pela busca de fornecedores antes de gerar a conta.`);
+    }
     setSaving(true);
 
     try {
+      const fornIds = [...new Set(selectedFuelings.map(f => f.fornecedor_id as string))];
+      const { data: forns } = await supabase.from("profiles").select("id, full_name").in("id", fornIds);
+      const nomeForn = new Map<string, string>(((forns as any[]) || []).map(p => [p.id, p.full_name]));
       // Resolve accounts by código (gasolina/etanol => Combustível Apoio, diesel => Diesel, arla => Arla 32)
       const { data: allAccounts } = await supabase
         .from("chart_of_accounts")
@@ -59,13 +68,15 @@ export function GeneratePayablesDialog({ open, onOpenChange, selectedFuelings, e
         // One expense per plano de contas (nunca misturar combustível de apoio com operacional)
         const groups = new Map<string, Fueling[]>();
         selectedFuelings.forEach(f => {
-          const code = fuelAccountCode(f.tipo_combustivel);
-          groups.set(code, [...(groups.get(code) || []), f]);
+          const key = `${fuelAccountCode(f.tipo_combustivel)}|${f.fornecedor_id}`;
+          groups.set(key, [...(groups.get(key) || []), f]);
         });
 
-        for (const [code, list] of groups) {
+        for (const [key, list] of groups) {
+          const [code, fornecedorId] = key.split("|");
           const acc = accByCode.get(code) || null;
-          const postos = [...new Set(list.map(f => f.posto_combustivel).filter(Boolean))];
+          const nome = nomeForn.get(fornecedorId) || list[0].posto_combustivel || null;
+          const postos = nome ? [nome] : [];
           const descricao = `Abastecimentos - ${postos.join(", ") || "Diversos"} (${list.length} abast.)`;
           const groupTotal = list.reduce((s, f) => s + Number(f.valor_total), 0);
 
@@ -81,7 +92,8 @@ export function GeneratePayablesDialog({ open, onOpenChange, selectedFuelings, e
             valor_total: groupTotal,
             data_emissao: getLocalDateISO(),
             data_vencimento: dueDate,
-            favorecido_nome: postos[0] || null,
+            favorecido_id: fornecedorId,
+            favorecido_nome: nome,
             status: "pendente" as any,
           } as any).select("id").single();
 
@@ -111,7 +123,8 @@ export function GeneratePayablesDialog({ open, onOpenChange, selectedFuelings, e
             valor_total: f.valor_total,
             data_emissao: f.data_abastecimento,
             data_vencimento: dueDate,
-            favorecido_nome: f.posto_combustivel || null,
+            favorecido_id: f.fornecedor_id,
+            favorecido_nome: nomeForn.get(f.fornecedor_id as string) || f.posto_combustivel || null,
             veiculo_id: f.veiculo_id,
             status: "pendente" as any,
           } as any).select("id").single();
