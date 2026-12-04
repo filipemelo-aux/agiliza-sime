@@ -1,5 +1,7 @@
 // Remessa CNAB 400 do Santander (banco 033), layout de cobrança padrão.
+// As posições e o nome do arquivo reproduzem a remessa Santander0707.rem do sistema anterior.
 import { alfa, num, validarTitulo, emissaoTitulo, type CobrancaConfig, type TituloRemessa } from "./cnab240Sicoob";
+import { dvBarras, fatorVencimento } from "./boletoSicoob";
 
 export interface CobrancaConfigSantander extends CobrancaConfig {
   codigo_transmissao: string;
@@ -20,12 +22,18 @@ export function dvNossoNumeroSantander(nossoNumero: number) {
   return r <= 1 ? 0 : 11 - r;
 }
 
+/** Nosso número exibido no boleto Santander: 12 posições, espaço e DV. */
+export function nossoNumeroSantander(nossoNumero: number, dv: number) {
+  return `${num(nossoNumero, 12)} ${dv}`;
+}
+
 function check(line: string, label: string) {
   if (line.length !== 400) throw new Error(`Linha ${label} com ${line.length} posições (esperado 400)`);
   return line;
 }
 
 export function gerarRemessaSantander400(cfg: CobrancaConfigSantander, titulos: TituloRemessa[], geradoEm: Date = new Date()): string {
+  if (digits(cfg.codigo_transmissao).length !== 20) throw new Error("O código de transmissão do Santander deve ter 20 dígitos.");
   const p2 = (n: number) => String(n).padStart(2, "0");
   const hoje = `${p2(geradoEm.getDate())}${p2(geradoEm.getMonth() + 1)}${String(geradoEm.getFullYear()).slice(2)}`;
   const cnpj = digits(cfg.beneficiario_cnpj);
@@ -44,7 +52,9 @@ export function gerarRemessaSantander400(cfg: CobrancaConfigSantander, titulos: 
     if (erros.length) throw new Error(`Documento ${t.numeroDocumento}: falta ${erros.join(", ")}`);
     total += Math.round(t.valor * 100);
     const multa = Number(cfg.multa_percentual) > 0;
-    const moraDia = Number(cfg.juros_percentual) > 0 ? t.valor * Number(cfg.juros_percentual) / 100 / 30 : 0;
+    // O sistema anterior converte os juros mensais para 4 casas decimais ao dia (4% → 0,1333%) antes de calcular.
+    const moraPercentualDia = Math.round(Number(cfg.juros_percentual) * 10000 / 30) / 10000;
+    const moraDia = Number(cfg.juros_percentual) > 0 ? t.valor * moraPercentualDia / 100 : 0;
     const protesta = Number(cfg.protesto_dias) > 0;
     const doc = digits(t.pagador.documento);
     const p = t.pagador;
@@ -65,12 +75,19 @@ export function gerarRemessaSantander400(cfg: CobrancaConfigSantander, titulos: 
   return lines.join("\r\n") + "\r\n";
 }
 
-export function nomeArquivoSantander(geradoEm: Date, nsa: number) {
+/** O sistema anterior nomeia a remessa pela data, sem acrescentar o NSA. */
+export function nomeArquivoSantander(geradoEm: Date, _nsa?: number) {
   const p2 = (n: number) => String(n).padStart(2, "0");
-  return `SAN${p2(geradoEm.getDate())}${p2(geradoEm.getMonth() + 1)}${String(nsa % 100).padStart(2, "0")}.rem`;
+  return `Santander${p2(geradoEm.getDate())}${p2(geradoEm.getMonth() + 1)}.rem`;
 }
 
 /** Campo livre Santander: 9 + código do beneficiário(7) + nosso número com DV(13) + IOS(0) + carteira(3). */
 export function campoLivreSantander(codigoBeneficiario: string, nossoNumero: number, dv: number, carteira: string) {
   return "9" + num(codigoBeneficiario, 7) + num(String(nossoNumero) + String(dv), 13) + "0" + num(carteira || "101", 3);
+}
+
+export function codigoBarrasSantander(b: { codigoBeneficiario: string; nossoNumero: number; dv: number; carteira: string; vencimento: string; valor: number }) {
+  const sem = "0339" + fatorVencimento(b.vencimento) + num(Math.round(b.valor * 100), 10) +
+    campoLivreSantander(b.codigoBeneficiario, b.nossoNumero, b.dv, b.carteira);
+  return sem.slice(0, 4) + dvBarras(sem) + sem.slice(4);
 }

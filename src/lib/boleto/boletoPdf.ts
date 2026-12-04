@@ -2,8 +2,8 @@ import { jsPDF } from "jspdf";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency } from "@/lib/masks";
 import { formatDateBR } from "@/lib/date";
-import { barrasItf, codigoBarras, dvBarras, fatorVencimento, linhaDigitavel } from "./boletoSicoob";
-import { campoLivreSantander } from "./cnab400Santander";
+import { barrasItf, codigoBarras, linhaDigitavel } from "./boletoSicoob";
+import { codigoBarrasSantander, nossoNumeroSantander } from "./cnab400Santander";
 
 const digits = (v: unknown) => String(v ?? "").replace(/\D/g, "");
 const fmtDoc = (v: string) => {
@@ -12,6 +12,8 @@ const fmtDoc = (v: string) => {
   if (s.length === 11) return s.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
   return v;
 };
+const pct = (v: number) => String(v).replace(".", ",");
+const dataLocal = (v: string) => new Date(v).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 
 /**
  * Gera o PDF com os boletos já registrados (com nosso número) das parcelas em aberto da fatura.
@@ -28,7 +30,7 @@ export async function buildBoletosFaturaPdf(faturaId: string, base?: jsPDF): Pro
   if (cErr) throw cErr;
   if (!contas?.length) return null;
   const { data: titulos, error: tErr } = await supabase
-    .from("boleto_titulos").select("conta_receber_id, config_id, nosso_numero, nosso_numero_dv")
+    .from("boleto_titulos").select("conta_receber_id, config_id, nosso_numero, nosso_numero_dv, created_at")
     .in("conta_receber_id", contas.map((c) => c.id));
   if (tErr) throw tErr;
   const abertos = contas.filter((c) => c.status !== "recebido" && titulos?.some((t) => t.conta_receber_id === c.id));
@@ -42,7 +44,7 @@ export async function buildBoletosFaturaPdf(faturaId: string, base?: jsPDF): Pro
   if (gErr) throw gErr;
 
   const pdf = base ?? new jsPDF({ unit: "mm", format: "a4" });
-  const emissao = new Date(fatura.created_at).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const emissao = dataLocal(fatura.created_at);
   const pagadorNome = cli?.razao_social || cli?.full_name || "";
   const pagadorEnd = [
     [cli?.address_street, cli?.address_number].filter(Boolean).join(", "),
@@ -63,22 +65,30 @@ export async function buildBoletosFaturaPdf(faturaId: string, base?: jsPDF): Pro
     const parcela = contas.findIndex((p) => p.id === c.id) + 1;
     const valor = Math.round((Number(c.valor) - Number(c.valor_recebido ?? 0)) * 100) / 100;
     const santander = cfg.layout === "santander_400" || cfg.layout === "santander_240";
-    const barras = santander ? (() => {
-      const sem = "0339" + fatorVencimento(c.data_vencimento) + String(Math.round(valor * 100)).padStart(10, "0") +
-        campoLivreSantander(cfg.codigo_beneficiario, Number(t.nosso_numero), Number(t.nosso_numero_dv), cfg.carteira);
-      return sem.slice(0, 4) + dvBarras(sem) + sem.slice(4);
-    })() : codigoBarras({
+    const barras = santander ? codigoBarrasSantander({
+      codigoBeneficiario: cfg.codigo_beneficiario, nossoNumero: Number(t.nosso_numero), dv: Number(t.nosso_numero_dv),
+      carteira: cfg.carteira, vencimento: c.data_vencimento, valor,
+    }) : codigoBarras({
       carteira: cfg.carteira, agencia: cfg.agencia, modalidade: cfg.modalidade, codigoBeneficiario: cfg.codigo_beneficiario,
       nossoNumero: Number(t.nosso_numero), nossoNumeroDv: Number(t.nosso_numero_dv), parcela, vencimento: c.data_vencimento, valor,
     });
     const linha = linhaDigitavel(barras);
-    const nn = `${String(t.nosso_numero).padStart(7, "0")}-${t.nosso_numero_dv}`;
-    const agCod = `${cfg.agencia}/${cfg.codigo_beneficiario}`;
-    const instrucoes = [
-      Number(cfg.juros_percentual) > 0 ? `Após o vencimento, juros de ${String(cfg.juros_percentual).replace(".", ",")}% ao mês.` : "",
-      Number(cfg.multa_percentual) > 0 ? `Após o vencimento, multa de ${String(cfg.multa_percentual).replace(".", ",")}%.` : "",
+    const nn = santander ? nossoNumeroSantander(Number(t.nosso_numero), Number(t.nosso_numero_dv)) : `${String(t.nosso_numero).padStart(7, "0")}-${t.nosso_numero_dv}`;
+    const agCod = santander ? `${cfg.agencia} / ${cfg.codigo_beneficiario}` : `${cfg.agencia}/${cfg.codigo_beneficiario}`;
+    const processamento = t.created_at ? dataLocal(t.created_at) : emissao;
+    const referencia = `Referente à fatura Nº ${fatura.numero}${abertos.length > 1 || contas.length > 1 ? ` - parcela ${parcela}/${contas.length}` : ""}.`;
+    const instrucoes = santander ? [
+      [
+        Number(cfg.multa_percentual) > 0 ? `Após o vencimento cobrar ${pct(Number(cfg.multa_percentual))}% de multa.` : "",
+        Number(cfg.juros_percentual) > 0 ? `Juros de mora de ${(Number(cfg.juros_percentual) / 30).toFixed(2).replace(".", ",")}% ao dia.` : "",
+      ].filter(Boolean).join(" "),
       cfg.protesto_dias ? `Sujeito a protesto após ${cfg.protesto_dias} dias do vencimento.` : "",
-      `Referente à fatura Nº ${fatura.numero}${abertos.length > 1 || contas.length > 1 ? ` - parcela ${parcela}/${contas.length}` : ""}.`,
+      referencia,
+    ].filter(Boolean) : [
+      Number(cfg.juros_percentual) > 0 ? `Após o vencimento, juros de ${pct(Number(cfg.juros_percentual))}% ao mês.` : "",
+      Number(cfg.multa_percentual) > 0 ? `Após o vencimento, multa de ${pct(Number(cfg.multa_percentual))}%.` : "",
+      cfg.protesto_dias ? `Sujeito a protesto após ${cfg.protesto_dias} dias do vencimento.` : "",
+      referencia,
     ].filter(Boolean);
 
     const L = 10, W = 190;
@@ -124,7 +134,7 @@ export async function buildBoletosFaturaPdf(faturaId: string, base?: jsPDF): Pro
     header(y, linha);
     y += 9;
     const R = 45, LW = W - R;
-    cell(L, y, LW, 8, "Local de Pagamento", "Pagável em qualquer banco até o vencimento.");
+    cell(L, y, LW, 8, "Local de Pagamento", santander ? "PAGAR PREFERENCIALMENTE NO BANCO SANTANDER" : "Pagável em qualquer banco até o vencimento.");
     cell(L + LW, y, R, 8, "Vencimento", formatDateBR(c.data_vencimento), { bold: true, right: true });
     y += 8;
     cell(L, y, LW, 8, "Beneficiário", `${cfg.beneficiario_nome} - CNPJ ${fmtDoc(cfg.beneficiario_cnpj)}`);
@@ -132,14 +142,14 @@ export async function buildBoletosFaturaPdf(faturaId: string, base?: jsPDF): Pro
     y += 8;
     cell(L, y, 28, 8, "Data do Documento", formatDateBR(emissao));
     cell(L + 28, y, 35, 8, "Nº do Documento", String(fatura.numero));
-    cell(L + 63, y, 22, 8, "Espécie Doc.", cfg.especie_titulo === "04" ? "DS" : "DM");
+    cell(L + 63, y, 22, 8, "Espécie Doc.", santander ? "R$" : cfg.especie_titulo === "04" ? "DS" : "DM");
     cell(L + 85, y, 15, 8, "Aceite", cfg.aceite);
-    cell(L + 100, y, LW - 100, 8, "Data Processamento", formatDateBR(emissao));
+    cell(L + 100, y, LW - 100, 8, "Data Processamento", formatDateBR(processamento));
     cell(L + LW, y, R, 8, "Nosso Número", nn, { right: true });
     y += 8;
     cell(L, y, 28, 8, "Uso do Banco", "");
-    cell(L + 28, y, 20, 8, "Carteira", cfg.carteira);
-    cell(L + 48, y, 15, 8, "Espécie", "R$");
+    cell(L + 28, y, 20, 8, "Carteira", santander ? `${cfg.carteira} - CSR` : cfg.carteira);
+    cell(L + 48, y, 15, 8, "Espécie", santander ? "REAL" : "R$");
     cell(L + 63, y, 37, 8, "Quantidade", "");
     cell(L + 100, y, LW - 100, 8, "Valor", "");
     cell(L + LW, y, R, 8, "(=) Valor do Documento", formatCurrency(valor), { bold: true, right: true });

@@ -99,7 +99,7 @@ export function ContasBancarias() {
         const benefNome = String(emp?.razao_social ?? "").trim();
         const benefCnpj = String(emp?.cnpj ?? "").replace(/\D/g, "");
         if (!benefNome || benefCnpj.length < 11) throw new Error("A empresa escolhida na aba Conta não tem razão social e CNPJ cadastrados.");
-        if (c.layout === "santander_400" && String(c.codigo_transmissao ?? "").replace(/\D/g, "").length < 15) throw new Error("Informe o código de transmissão do Santander.");
+        if (c.layout === "santander_400" && String(c.codigo_transmissao ?? "").replace(/\D/g, "").length !== 20) throw new Error("O código de transmissão do Santander deve ter 20 dígitos.");
         const cfgPayload: Cfg = {
           conta_bancaria_id: contaId, empresa_id: e.conta.empresa_id, nome: e.conta.nome, layout: c.layout,
           banco_codigo: bancoDoLayout(c.layout), banco_nome: e.conta.banco || (bancoDoLayout(c.layout) === "033" ? "SANTANDER" : "SICOOB"),
@@ -188,7 +188,7 @@ export function ContasBancarias() {
                 <F label="Agência"><Input className="h-9 text-xs" disabled={ro} value={edit.conta.agencia} onChange={(e) => setConta("agencia", e.target.value)} /></F>
                 <F label="Dígito da agência"><Input className="h-9 text-xs" disabled={ro} value={edit.conta.agencia_dv} onChange={(e) => setConta("agencia_dv", e.target.value.slice(0, 1))} /></F>
                 <F label="Conta"><Input className="h-9 text-xs" disabled={ro} value={edit.conta.conta} onChange={(e) => setConta("conta", e.target.value)} /></F>
-                <F label="Dígito da conta"><Input className="h-9 text-xs" disabled={ro} value={edit.conta.conta_dv} onChange={(e) => setConta("conta_dv", e.target.value.slice(0, 1))} /></F>
+                <F label={edit.conta.banco_codigo === "033" ? "Dígitos da conta" : "Dígito da conta"}><Input className="h-9 text-xs" disabled={ro} value={edit.conta.conta_dv} onChange={(e) => setConta("conta_dv", e.target.value.replace(/\D/g, "").slice(0, edit.conta.banco_codigo === "033" ? 2 : 1))} /></F>
                 <div className="flex items-center gap-2 pt-1"><Switch disabled={ro} checked={edit.conta.ativo} onCheckedChange={(v) => setConta("ativo", v)} /><span className="text-xs">Conta ativa</span></div>
               </TabsContent>
               <TabsContent value="cobranca" className="space-y-2 pt-2">

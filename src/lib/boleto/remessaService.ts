@@ -29,8 +29,8 @@ export async function gerarRemessaCnab(faturaIds: string[], configId?: string | 
   if (cfgs.size > 1) throw new Error("Selecione faturas de uma única conta de cobrança por remessa.");
   const cfg = configs.find((c) => c.id === [...cfgs][0])!;
   if (cfg.layout !== "sicoob_240" && cfg.layout !== "santander_400") throw new Error("O layout de remessa desta conta ainda não está disponível.");
-  if (cfg.layout === "santander_400" && String(cfg.codigo_transmissao ?? "").replace(/\D/g, "").length < 15)
-    throw new Error("Informe o código de transmissão do Santander na configuração de cobrança da conta.");
+  if (cfg.layout === "santander_400" && String(cfg.codigo_transmissao ?? "").replace(/\D/g, "").length !== 20)
+    throw new Error("O código de transmissão do Santander deve ter 20 dígitos na configuração de cobrança da conta.");
 
   const { data: contas, error: crErr } = await supabase
     .from("contas_receber").select("id, fatura_id, data_vencimento, valor, valor_recebido, status")

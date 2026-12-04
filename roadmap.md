@@ -120,4 +120,5 @@
 - [x] SuperAdmin: liberar layouts e ajustar numeração
 - [x] Remessa Santander CNAB 400 (Sime)
 - [ ] Santander CNAB 240 — aguarda manual do banco para implementar
-- [ ] Homologar remessa teste no Santander — aguarda dados da conta (código de transmissão, carteira) e validação pelo banco
+- [ ] Homologar remessa teste no Santander — remessa e boleto anexados fornecem código de transmissão e carteira; falta validação pelo banco
+- [x] Ativar Santander 400 da Matriz com os padrões dos arquivos anexados: remessa original reproduzida caractere por caractere, linha digitável do boleto 10582 validada e sequência configurada após o nosso número 491, sem emitir título real
