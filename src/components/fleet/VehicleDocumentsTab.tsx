@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { Plus, Pencil, Trash2, Link2 } from "lucide-react";
+import { Plus, Pencil, Trash2, Link2, CircleDollarSign } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
@@ -15,7 +14,6 @@ import { PersonSearchInput } from "@/components/freight/PersonSearchInput";
 import { personDisplayName } from "@/lib/personName";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { useUnifiedCompany } from "@/hooks/useUnifiedCompany";
 import { maskCurrency, unmaskCurrency, formatCurrency } from "@/lib/masks";
 import { formatDateBR } from "@/lib/date";
 import { agruparExercicio, EXERCICIOS_DOCUMENTO, rotuloExercicio } from "@/lib/fleet/fleetDocumentStatus";
@@ -37,14 +35,8 @@ export interface VeiculoDocumento {
 }
 
 const TIPOS: TipoDocumentoVeiculo[] = ["IPVA", "Licenciamento", "Multa", "Seguro"];
-const STATUS: StatusPagamentoDocumento[] = ["A Vencer", "Vencido", "Pago"];
-
-const TIPO_DESPESA_MAP: Record<TipoDocumentoVeiculo, string> = {
-  IPVA: "imposto",
-  Licenciamento: "imposto",
-  Multa: "multa",
-  Seguro: "outros",
-};
+const hojeSP = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+const statusPorVencimento = (venc: string): StatusPagamentoDocumento => (venc < hojeSP() ? "Vencido" : "A Vencer");
 
 export function statusBadgeClass(status: StatusPagamentoDocumento) {
   switch (status) {
@@ -68,16 +60,16 @@ const emptyDoc = {
   ano_exercicio: String(EXERCICIOS_DOCUMENTO[0]),
   valor_total: "",
   data_vencimento: "",
-  status_pagamento: "A Vencer" as StatusPagamentoDocumento,
   observacoes: "",
   favorecido_id: "",
   favorecido_nome: "",
-  gerar_financeiro: true,
 };
 
 export function VehicleDocumentsTab({ vehicleId, vehiclePlate, readOnly = false }: Props) {
   const { toast } = useToast();
-  const { matrizId } = useUnifiedCompany();
+  const [payDoc, setPayDoc] = useState<VeiculoDocumento | null>(null);
+  const [payDate, setPayDate] = useState("");
+  const [paying, setPaying] = useState(false);
   const [docs, setDocs] = useState<VeiculoDocumento[]>([]);
   const [loading, setLoading] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -136,17 +128,12 @@ export function VehicleDocumentsTab({ vehicleId, vehiclePlate, readOnly = false 
       ano_exercicio: String(agruparExercicio(d.ano_exercicio)),
       valor_total: maskCurrency(String(Math.round(Number(d.valor_total) * 100))),
       data_vencimento: d.data_vencimento || "",
-      status_pagamento: d.status_pagamento,
       observacoes: d.observacoes || "",
       favorecido_id: d.favorecido_id || "",
       favorecido_nome: favorecidoNome,
-      gerar_financeiro: !!d.expense_id,
     });
     setDialogOpen(true);
   };
-
-  const buildDescricao = () =>
-    `${form.tipo_documento} ${rotuloExercicio(Number(form.ano_exercicio))}${plate ? ` - ${plate}` : ""}`;
 
   const handleSave = async () => {
     if (!vehicleId) return;
@@ -165,7 +152,8 @@ export function VehicleDocumentsTab({ vehicleId, vehiclePlate, readOnly = false 
           ?? Number(form.ano_exercicio),
         valor_total: valor,
         data_vencimento: form.data_vencimento,
-        status_pagamento: form.status_pagamento,
+        // Payment status is only changed by the Pagar action (payables flow).
+        ...(editingId ? {} : { status_pagamento: statusPorVencimento(form.data_vencimento) }),
         observacoes: form.observacoes || null,
         favorecido_id: form.favorecido_id || null,
       };
@@ -186,46 +174,8 @@ export function VehicleDocumentsTab({ vehicleId, vehiclePlate, readOnly = false 
         docId = (data as any).id;
       }
 
-      // Financeiro
-      if (form.gerar_financeiro && !editingExpenseId) {
-        if (!matrizId) {
-          toast({ title: "Documento salvo, mas sem lançamento financeiro", description: "Empresa não identificada.", variant: "destructive" });
-        } else {
-          const expensePayload: any = {
-            empresa_id: matrizId,
-            descricao: buildDescricao(),
-            tipo_despesa: TIPO_DESPESA_MAP[form.tipo_documento],
-            centro_custo: "operacional",
-            valor_total: valor,
-            data_emissao: new Date().toISOString().slice(0, 10),
-            data_vencimento: form.data_vencimento,
-            status: form.status_pagamento === "Pago" ? "pago" : "pendente",
-            favorecido_id: form.favorecido_id || null,
-            favorecido_nome: form.favorecido_nome || null,
-            veiculo_id: vehicleId,
-            veiculo_placa: plate || null,
-            origem: "manual",
-            observacoes: form.observacoes || null,
-            created_by: user?.id,
-          };
-          const { data: exp, error: expErr } = await supabase
-            .from("expenses").insert(expensePayload).select("id").single();
-          if (expErr) throw expErr;
-          const { error: linkErr } = await supabase
-            .from("veiculo_documentos")
-            .update({ expense_id: (exp as any).id } as any)
-            .eq("id", docId!);
-          if (linkErr) throw linkErr;
-        }
-      } else if (editingExpenseId) {
-        await supabase.from("expenses").update({
-          descricao: buildDescricao(),
-          valor_total: valor,
-          data_vencimento: form.data_vencimento,
-          favorecido_id: form.favorecido_id || null,
-          favorecido_nome: form.favorecido_nome || null,
-        } as any).eq("id", editingExpenseId);
-      }
+      // The database creates/updates the linked payable automatically.
+      void docId;
 
       toast({ title: editingId ? "Documento atualizado!" : "Documento cadastrado!" });
       setDialogOpen(false);
@@ -234,6 +184,33 @@ export function VehicleDocumentsTab({ vehicleId, vehiclePlate, readOnly = false 
       toast({ title: "Erro ao salvar", description: e.message, variant: "destructive" });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const openPay = (d: VeiculoDocumento) => { setPayDoc(d); setPayDate(hojeSP()); };
+
+  const handlePay = async () => {
+    if (!payDoc?.expense_id || !payDate) return;
+    setPaying(true);
+    try {
+      const { data: exp, error: e1 } = await supabase.from("expenses")
+        .select("valor_total, valor_pago, status").eq("id", payDoc.expense_id).single();
+      if (e1) throw e1;
+      const restante = Math.round((Number((exp as any).valor_total) - Number((exp as any).valor_pago || 0)) * 100) / 100;
+      if ((exp as any).status === "pago" || restante <= 0) throw new Error("Esta conta já está quitada.");
+      const { data: { user } } = await supabase.auth.getUser();
+      const { error } = await supabase.from("expense_payments").insert({
+        expense_id: payDoc.expense_id, valor: restante, forma_pagamento: "pix",
+        data_pagamento: `${payDate}T12:00:00-03:00`, created_by: user?.id,
+      } as any);
+      if (error) throw error;
+      toast({ title: "Pagamento registrado", description: "A conta foi baixada e está em Contas Pagas." });
+      setPayDoc(null);
+      load();
+    } catch (e: any) {
+      toast({ title: "Erro ao pagar", description: e.message, variant: "destructive" });
+    } finally {
+      setPaying(false);
     }
   };
 
@@ -281,7 +258,7 @@ export function VehicleDocumentsTab({ vehicleId, vehiclePlate, readOnly = false 
               <th className="text-right p-2">Valor</th>
               <th className="text-left p-2">Vencimento</th>
               <th className="text-left p-2">Situação</th>
-              {!readOnly && <th className="text-right p-2 w-20">Ações</th>}
+              {!readOnly && <th className="text-right p-2 w-36">Ações</th>}
             </tr>
           </thead>
           <tbody>
@@ -316,6 +293,11 @@ export function VehicleDocumentsTab({ vehicleId, vehiclePlate, readOnly = false 
                 </td>
                 {!readOnly && (
                   <td className="p-2 text-right whitespace-nowrap">
+                    {d.status_pagamento !== "Pago" && d.expense_id && (
+                      <Button variant="outline" size="sm" className="h-6 px-2 mr-1 text-[11px]" onClick={() => openPay(d)}>
+                        <CircleDollarSign className="h-3.5 w-3.5 mr-1" /> Pagar
+                      </Button>
+                    )}
                     <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => openEdit(d)}>
                       <Pencil className="h-3.5 w-3.5" />
                     </Button>
@@ -382,33 +364,9 @@ export function VehicleDocumentsTab({ vehicleId, vehiclePlate, readOnly = false 
                 onChange={(e) => setForm(p => ({ ...p, data_vencimento: e.target.value }))}
               />
             </div>
-            <div className="space-y-1 col-span-2">
-              <Label className="text-xs">Situação</Label>
-              <Select value={form.status_pagamento} onValueChange={(v) => setForm(p => ({ ...p, status_pagamento: v as StatusPagamentoDocumento }))}>
-                <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {STATUS.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="col-span-2 flex items-start gap-2 rounded-md border border-primary/30 bg-primary/5 p-2.5">
-              <Checkbox
-                id="doc-gerar-financeiro"
-                checked={form.gerar_financeiro}
-                disabled={!!editingExpenseId}
-                onCheckedChange={(c) => setForm(p => ({ ...p, gerar_financeiro: !!c }))}
-              />
-              <div className="space-y-0.5">
-                <Label htmlFor="doc-gerar-financeiro" className="text-xs font-medium cursor-pointer">
-                  Gerar lançamento no Contas a Pagar
-                </Label>
-                <p className="text-[10px] text-muted-foreground">
-                  {editingExpenseId
-                    ? "Já existe lançamento vinculado — as alterações serão replicadas."
-                    : "Cria a despesa vinculada ao veículo com o favorecido e vencimento informados."}
-                </p>
-              </div>
-            </div>
+            <p className="col-span-2 text-[11px] text-muted-foreground rounded-md border border-primary/30 bg-primary/5 p-2">
+              O lançamento no Contas a Pagar é criado automaticamente. Para quitar, use o botão Pagar na lista.
+            </p>
             <div className="space-y-1 col-span-2">
               <Label className="text-xs">Observações</Label>
               <Textarea
@@ -421,6 +379,31 @@ export function VehicleDocumentsTab({ vehicleId, vehiclePlate, readOnly = false 
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancelar</Button>
             <Button onClick={handleSave} disabled={saving}>{saving ? "Salvando..." : "Salvar"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!payDoc} onOpenChange={(o) => !o && setPayDoc(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Confirmar pagamento</DialogTitle>
+          </DialogHeader>
+          {payDoc && (
+            <div className="space-y-3 text-xs">
+              <p>
+                {payDoc.tipo_documento} {rotuloExercicio(payDoc.ano_exercicio)}{plate ? ` - ${plate}` : ""} •{" "}
+                <span className="font-semibold">{formatCurrency(Number(payDoc.valor_total))}</span>
+              </p>
+              <div className="space-y-1">
+                <Label htmlFor="doc-data-pagamento" className="text-xs">Data do pagamento *</Label>
+                <Input id="doc-data-pagamento" type="date" className="h-9" value={payDate} max={hojeSP()}
+                  onChange={(e) => setPayDate(e.target.value)} />
+              </div>
+              <p className="text-muted-foreground">A conta será baixada e enviada para Contas Pagas.</p>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPayDoc(null)} disabled={paying}>Cancelar</Button>
+            <Button onClick={handlePay} disabled={paying || !payDate}>{paying ? "Pagando..." : "Confirmar pagamento"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -484,6 +484,13 @@
       "when": 1796307647306,
       "tag": "0068_make_advance_settlement_validation_consistent",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1796389248438,
+      "tag": "0069_vehicle_documents_to_payables",
+      "breakpoints": true
     }
   ]
 }

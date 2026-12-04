@@ -116,7 +116,7 @@ Deno.serve(async (req) => {
         }
         const ex = (atuais ?? []).find((a: any) => String(a.observacoes ?? '').includes(tag(d.chave)))
         const { error } = ex
-          ? await sb.from('veiculo_documentos').update(row).eq('id', ex.id)
+          ? await sb.from('veiculo_documentos').update((ex as any).status_pagamento === 'Pago' ? { ...row, status_pagamento: 'Pago' } : row).eq('id', ex.id)
           : await sb.from('veiculo_documentos').insert({ ...row, created_by: u.user.id, ...(interno ? { tenant_id: p.data.tenant_id } : {}) })
         if (error) return json({ error: `Consulta feita, mas falhou ao gravar ${d.tipo} ${d.ano}: ${error.message}` }, 200)
         importacao.gravados++
@@ -125,10 +125,8 @@ Deno.serve(async (req) => {
       const elegiveis = (atuais ?? []).filter(a => podeQuitarAusente(uf, String(a.observacoes ?? ''), resumo.status))
       for (const a of elegiveis) {
         const m = String((a as any).observacoes ?? '').match(/\[detran:[^\]]+\]/)
-        if (m && !chaves.has(m[0]) && (a as any).status_pagamento !== 'Pago') {
-          const { error } = await sb.from('veiculo_documentos').update({ status_pagamento: 'Pago' }).eq('id', (a as any).id)
-          if (!error) importacao.quitados++
-        }
+        // Payment is confirmed only through the payables flow; absent debts are only reported.
+        if (m && !chaves.has(m[0]) && (a as any).status_pagamento !== 'Pago') importacao.quitados++
       }
     }
     const { error: historyError } = await salvarHistorico()

@@ -145,7 +145,7 @@ export function DetranConsultaDialog({ open, onOpenChange, vehicle, onSaved }: {
           <DetranFontes fontes={res.importacao?.fontes} />
           {res.importacao?.aviso && <div className="rounded border border-warning/40 bg-warning/10 p-2">{res.importacao.aviso}</div>}
           {res.importacao?.status === "falha" ? null : res.importacao ? <div className="rounded border p-2 space-y-1">
-            <div className="font-medium">Gravado na tabela: {res.importacao.gravados} débito(s){res.importacao.quitados ? ` · ${res.importacao.quitados} marcado(s) como pago (não constam mais no Detran)` : ""}</div>
+            <div className="font-medium">Gravado na tabela: {res.importacao.gravados} débito(s){res.importacao.quitados ? ` · ${res.importacao.quitados} não consta(m) mais no Detran — confirme o pagamento pelo botão Pagar` : ""}</div>
             {res.importacao.debitos.length ? res.importacao.debitos.map((d, i) => <div key={i} className="flex justify-between gap-2 min-w-0"><span className="min-w-0 break-words [overflow-wrap:anywhere]">{d.tipo} {d.ano} — {d.descricao}</span><span className="font-mono shrink-0 whitespace-nowrap">{fmt(d.valor)}</span></div>)
               : <div className="text-muted-foreground">{res.importacao.status === "parcial" ? "Nenhum débito com valor identificado nas fontes disponíveis. Consulta incompleta." : "Nenhum débito com valor identificado nesta resposta."}</div>}
           </div> : <div className="rounded border p-2 text-muted-foreground">Esta UF retorna só restrições; nada foi gravado na tabela.</div>}

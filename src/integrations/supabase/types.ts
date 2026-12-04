@@ -6955,6 +6955,14 @@ export type Database = {
       fn_stock_prefixo: { Args: { _cat: string }; Returns: string }
       fn_strip_accents: { Args: { _t: string }; Returns: string }
       fn_title_case: { Args: { _t: string }; Returns: string }
+      fn_veiculo_documento_criar_despesa: {
+        Args: { _doc_id: string }
+        Returns: string
+      }
+      fn_veiculo_documento_plano: {
+        Args: { _tenant: string; _tipo: string; _vehicle: string }
+        Returns: string
+      }
       get_my_masked_documents: {
         Args: Record<PropertyKey, never>
         Returns: {
