@@ -24,6 +24,11 @@ import { rowToneClass, StatusLegend } from "@/components/ui/status-row";
 import { cn } from "@/lib/utils";
 import { useConfirmDialog } from "@/hooks/useConfirmDialog";
 import { useSortableTable } from "@/hooks/useSortableTable";
+import {
+  DEFAULT_PREVISAO_SORT,
+  ordenarPrevisoesRecentePrimeiro,
+  type PrevisaoSortKey,
+} from "@/lib/financial/forecastOrder";
 import { SortableTh } from "@/components/ui/sortable-th";
 import { ManualForecastDialog } from "./ManualForecastDialog";
 import { useNavigate } from "react-router-dom";
@@ -115,7 +120,7 @@ export function RevenueForecasts() {
     const { data, error } = await supabase
       .from("previsoes_recebimento")
       .select("*, profiles:cliente_id(full_name)")
-      .order("data_prevista", { ascending: true });
+      .order("data_prevista", { ascending: false });
 
     if (error) {
       toast.error("Erro ao carregar previsões");
@@ -128,7 +133,7 @@ export function RevenueForecasts() {
       cliente_nome: p.profiles?.full_name || "—",
     }));
 
-    setPrevisoes(mapped);
+    setPrevisoes(ordenarPrevisoesRecentePrimeiro(mapped));
     setSelected(new Set());
     setLoading(false);
 
@@ -230,9 +235,9 @@ export function RevenueForecasts() {
     setFilterEmpresa("");
   };
 
-  const { sort, toggle, sorted } = useSortableTable<Previsao, "cliente" | "data" | "valor" | "origem" | "documento" | "status">(
+  const { sort, toggle, sorted } = useSortableTable<Previsao, PrevisaoSortKey>(
     filteredPrevisoes,
-    { key: "data", direction: "asc" },
+    DEFAULT_PREVISAO_SORT,
     {
       cliente: (row) => row.cliente_nome || "",
       data: (row) => row.data_prevista,
