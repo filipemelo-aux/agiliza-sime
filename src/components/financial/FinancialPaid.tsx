@@ -274,6 +274,18 @@ export function FinancialPaid() {
       });
     }
 
+    const groupCountByExpense: Record<string, number> = {};
+    if (expenseIds.length > 0) {
+      const { data: grpRows } = await fetchAllRows<any>((from, to) => supabase
+        .from("expense_group_items" as any)
+        .select("grupo_expense_id")
+        .order("grupo_expense_id")
+        .range(from, to));
+      ((grpRows as any[]) || []).forEach((g) => {
+        groupCountByExpense[g.grupo_expense_id] = (groupCountByExpense[g.grupo_expense_id] || 0) + 1;
+      });
+    }
+
     const resolvedInstallmentByPayment: Record<string, any> = {};
     const paymentsByExpense = new Map<string, any[]>();
     individualPayments.forEach((p: any) => {
@@ -327,6 +339,7 @@ export function FinancialPaid() {
         creditor_name: p.expenses?.favorecido_nome || null,
         reembolso_nome: p.expenses?.reembolso_colaborador_nome || null,
         source: "expense_payment" as const,
+        group_count: groupCountByExpense[p.expense_id] || undefined,
         expense_id: p.expense_id,
         forma_pagamento: p.forma_pagamento || null,
         created_by_name: creatorsMap[p.created_by] || null,
@@ -549,12 +562,12 @@ export function FinancialPaid() {
             "inline-flex h-4 items-center justify-center rounded border px-1.5 text-[9px] font-medium leading-none whitespace-nowrap " +
             (r.source === "legacy"
               ? "bg-muted text-muted-foreground border-border"
-              : r.source === "group"
+              : r.source === "group" || r.group_count
                 ? "bg-amber-500/10 text-amber-700 border-amber-500/30"
                 : "bg-primary/10 text-primary border-primary/30")
           }
         >
-          {r.source === "legacy" ? "Legado" : r.source === "group" ? `${r.group_count} Contas` : "Única"}
+          {r.source === "legacy" ? "Legado" : r.source === "group" || r.group_count ? `${r.group_count} Contas` : "Única"}
         </span>
       ),
     },
