@@ -155,9 +155,9 @@ export default function AdminStock() {
 
         <GlobalToolbar
           actions={[
-            { key: "new", label: "Nova entrada no estoque", icon: PackagePlus, mode: "always", onClick: () => setAskPayable(true) },
+            { key: "new", label: "Nova entrada no estoque", icon: PackagePlus, mode: "always", disabled: selected.size > 0, onClick: () => setAskPayable(true) },
             { key: "out", label: "Saída / aplicação em veículo", icon: PackageMinus, mode: "always", onClick: () => setMovMode("saida") },
-            { key: "movs", label: "Movimentações", icon: History, mode: "always", onClick: () => { setMovSelected(new Set()); setMovOpen(true); } },
+            { key: "movs", label: "Movimentações", icon: History, mode: "always", disabled: selected.size > 0, onClick: () => { setMovSelected(new Set()); setMovOpen(true); } },
             { key: "print", label: "Imprimir relatório do estoque", icon: Printer, mode: "always", disabled: selected.size > 0 || filteredRows.length === 0, onClick: () => printStockReport(filteredRows, search.trim() || undefined) },
           ]}
           selectedCount={selected.size}
