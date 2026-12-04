@@ -113,3 +113,11 @@
 - [x] Relação impressa de Documentos e Multas volta para A4 paisagem (a largura comporta todas as colunas): alturas medidas no navegador, texto medido por canvas para prever quebras de linha e paginação sem cortar veículo; 8 testes aprovados e PDF real de 35 placas conferido no computador e no celular (4 páginas, sem linha cortada, sem texto fora da coluna, número da página acima da marca).
 - [x] Diálogo do CRLV: UF/RENAVAM/CPF-CNPJ em uma linha alinhada, rodapé com botões distribuídos e aviso do documento salvo dizendo que será feita nova consulta, sujeita à disponibilidade dos sistemas (sem citar cobrança); larguras conferidas na tela (177/175 px) e 12 testes aprovados.
 - [x] Vales e adiantamentos somente quitados no acerto e na geração da folha: consulta, cálculo, inclusão direta e parcelamento protegidos; caso Geziel de 27/10 (R$ 60) coberto em testes, bloqueio de despesa em aberto e aceite de vale pago validados no banco sem alterar registros.
+
+## Contas bancárias e boletos
+- [x] Base: contas bancárias, layout por configuração, travas de numeração
+- [x] Tela Bancos → Contas Bancárias com aba Cobrança (layout escolhido pelo usuário dentre os liberados)
+- [x] SuperAdmin: liberar layouts e ajustar numeração
+- [x] Remessa Santander CNAB 400 (Sime)
+- [ ] Santander CNAB 240 — aguarda manual do banco para implementar
+- [ ] Homologar remessa teste no Santander — aguarda dados da conta (código de transmissão, carteira) e validação pelo banco

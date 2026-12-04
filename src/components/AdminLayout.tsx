@@ -64,6 +64,7 @@ export const allMenuItems = [
           { title: "DRE Gerencial", url: "/admin/financial/reports/dre", icon: BarChart3 },
         ],
       },
+      { title: "Contas Bancárias", url: "/admin/financial/bank-accounts", icon: Landmark },
       { title: "Remessas de Boletos", url: "/admin/financial/remessas", icon: FileText },
     ],
   },

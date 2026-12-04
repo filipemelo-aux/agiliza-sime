@@ -29,6 +29,7 @@ import { cn } from "@/lib/utils";
 import { FileText, CheckCircle2, Clock, Eye, DollarSign, Plus, HandCoins, Pencil, Trash2, Printer, Undo2, Loader2, ChevronDown, X, Mail } from "lucide-react";
 import { ProcessingOverlay } from "@/components/ui/processing-overlay";
 import { gerarRemessaCnab } from "@/lib/boleto/remessaService";
+import { CobrancaContaSelect } from "@/components/financial/CobrancaContaSelect";
 import { FaturaEmailDialog } from "./FaturaEmailDialog";
 import { buildBoletosFaturaPdf } from "@/lib/boleto/boletoPdf";
 import { getLocalDateISO } from "@/lib/date";
@@ -217,6 +218,7 @@ export function FinancialInvoicing() {
   const [acrescimoStr, setAcrescimoStr] = useState("");
   const [descontoStr, setDescontoStr] = useState("");
   const [observacoesFatura, setObservacoesFatura] = useState("");
+  const [cobrancaConfigId, setCobrancaConfigId] = useState<string | null>(null);
   const [formaPagamentoFatura, setFormaPagamentoFatura] = useState("");
   const [parcelasCustomOn, setParcelasCustomOn] = useState(false);
   const [parcelasCustom, setParcelasCustom] = useState<{ valor: string; data_vencimento: string }[]>([]);
@@ -850,7 +852,7 @@ export function FinancialInvoicing() {
         if (formaPagamentoFatura === "boleto") {
           setCnabBusy(true);
           try {
-            const r = await gerarRemessaCnab([fatura.id]);
+            const r = await gerarRemessaCnab([fatura.id], cobrancaConfigId);
             toast.success(`Fatura ${fatura.numero} criada. Remessa ${r.nsa} gerada com ${r.titulos} boleto(s) e guardada em Remessas de Boletos.`);
           } catch (e: any) {
             toast.error(`Fatura ${fatura.numero} criada, mas a remessa do boleto não foi gerada: ${e?.message || "erro"}. Corrija e use o botão Remessa de boletos.`);
@@ -2458,6 +2460,9 @@ ${hasRecebimentos ? `
                   </Select>
                   {formaPagamentoFatura === "boleto" && !editingFaturaId && (
                     <p className="mt-1 text-[11px] text-muted-foreground">Ao salvar, o arquivo de remessa é baixado e guardado em Remessas de Boletos.</p>
+                  )}
+                  {formaPagamentoFatura === "boleto" && !editingFaturaId && (
+                    <CobrancaContaSelect value={cobrancaConfigId} onChange={setCobrancaConfigId} />
                   )}
                 </div>
                 <div>

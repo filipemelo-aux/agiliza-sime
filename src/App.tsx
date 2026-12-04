@@ -136,7 +136,7 @@ const App = () => (
              <Route path="/admin/financial/receipts" element={<AdminFinancial section="receipts" />} />
              <Route path="/admin/financial/chart" element={<AdminFinancial section="chart" />} />
              <Route path="/admin/financial/invoices" element={<Navigate to="/admin/financial/invoicing" replace />} />
-             <Route path="/admin/financial/bank-accounts" element={<Navigate to="/admin/financial/cashflow" replace />} />
+             <Route path="/admin/financial/bank-accounts" element={<AdminFinancial section="bank-accounts" />} />
              <Route path="/admin/financial/transactions" element={<Navigate to="/admin/financial/cashflow" replace />} />
              <Route path="/admin/financial/reports" element={<AdminFinancial section="reports" />} />
              <Route path="/admin/financial/reports/payables" element={<AdminFinancial section="reports-payables" />} />

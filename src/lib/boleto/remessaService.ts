@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { gerarRemessaSicoob, nomeArquivoRemessa, validarTitulo, type CobrancaConfig, type TituloRemessa } from "./cnab240Sicoob";
+import { gerarRemessaSantander400, nomeArquivoSantander, type CobrancaConfigSantander } from "./cnab400Santander";
 
 type Draft = Omit<TituloRemessa, "nossoNumero" | "nossoNumeroDv"> & { contaReceberId: string };
 
@@ -7,7 +8,7 @@ type Draft = Omit<TituloRemessa, "nossoNumero" | "nossoNumeroDv"> & { contaReceb
  * Gera a remessa CNAB 240 das parcelas em aberto das faturas informadas.
  * Valida tudo antes de reservar números, para que um erro de cadastro não consuma nosso número nem NSA.
  */
-export async function gerarRemessaCnab(faturaIds: string[]): Promise<{ arquivo: string; titulos: number; nsa: number }> {
+export async function gerarRemessaCnab(faturaIds: string[], configId?: string | null): Promise<{ arquivo: string; titulos: number; nsa: number }> {
   const { data: faturas, error: fErr } = await supabase
     .from("faturas_recebimento").select("id, numero, cliente_id, empresa_id, data_emissao, created_at").in("id", faturaIds);
   if (fErr) throw fErr;
@@ -17,11 +18,19 @@ export async function gerarRemessaCnab(faturaIds: string[]): Promise<{ arquivo: 
   if (cErr) throw cErr;
   if (!configs?.length) throw new Error("Nenhuma conta de cobrança (boleto) configurada para a empresa.");
   const empresas = new Set(faturas.map((f) => f.empresa_id ?? ""));
-  const pick = (emp: string) => configs.find((c) => c.empresa_id === emp) ?? configs.find((c) => !c.empresa_id) ?? (configs.length === 1 ? configs[0] : null);
+  const pick = (emp: string) => {
+    if (configId) return configs.find((c) => c.id === configId) ?? null;
+    const daEmpresa = configs.filter((c) => c.empresa_id === emp);
+    if (daEmpresa.length > 1) throw new Error("A empresa tem mais de uma conta de cobrança ativa: escolha a conta do boleto na fatura.");
+    return daEmpresa[0] ?? configs.find((c) => !c.empresa_id) ?? (configs.length === 1 ? configs[0] : null);
+  };
   const cfgs = new Set([...empresas].map((e) => pick(e)?.id));
   if (cfgs.has(undefined)) throw new Error("Há fatura de empresa sem conta de cobrança configurada.");
   if (cfgs.size > 1) throw new Error("Selecione faturas de uma única conta de cobrança por remessa.");
   const cfg = configs.find((c) => c.id === [...cfgs][0])!;
+  if (cfg.layout !== "sicoob_240" && cfg.layout !== "santander_400") throw new Error("O layout de remessa desta conta ainda não está disponível.");
+  if (cfg.layout === "santander_400" && String(cfg.codigo_transmissao ?? "").replace(/\D/g, "").length < 15)
+    throw new Error("Informe o código de transmissão do Santander na configuração de cobrança da conta.");
 
   const { data: contas, error: crErr } = await supabase
     .from("contas_receber").select("id, fatura_id, data_vencimento, valor, valor_recebido, status")
@@ -80,8 +89,11 @@ export async function gerarRemessaCnab(faturaIds: string[]): Promise<{ arquivo: 
   });
 
   const agora = new Date();
-  const conteudo = gerarRemessaSicoob(cfg as unknown as CobrancaConfig, titulos, r.nsa, agora);
-  const nome = nomeArquivoRemessa(agora, r.nsa % 100 || 1);
+  const santander = cfg.layout === "santander_400";
+  const conteudo = santander
+    ? gerarRemessaSantander400(cfg as unknown as CobrancaConfigSantander, titulos, agora)
+    : gerarRemessaSicoob(cfg as unknown as CobrancaConfig, titulos, r.nsa, agora);
+  const nome = santander ? nomeArquivoSantander(agora, r.nsa) : nomeArquivoRemessa(agora, r.nsa % 100 || 1);
   const { data: u } = await supabase.auth.getUser();
   const { error: sErr } = await supabase.from("remessas_cnab").insert({
     config_id: cfg.id, nsa: r.nsa, nome_arquivo: nome, conteudo, qtd_titulos: titulos.length,

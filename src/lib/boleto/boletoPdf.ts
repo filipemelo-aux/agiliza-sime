@@ -2,7 +2,8 @@ import { jsPDF } from "jspdf";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency } from "@/lib/masks";
 import { formatDateBR } from "@/lib/date";
-import { barrasItf, codigoBarras, linhaDigitavel } from "./boletoSicoob";
+import { barrasItf, codigoBarras, dvBarras, fatorVencimento, linhaDigitavel } from "./boletoSicoob";
+import { campoLivreSantander } from "./cnab400Santander";
 
 const digits = (v: unknown) => String(v ?? "").replace(/\D/g, "");
 const fmtDoc = (v: string) => {
@@ -61,7 +62,12 @@ export async function buildBoletosFaturaPdf(faturaId: string, base?: jsPDF): Pro
     const cfg = cfgs!.find((x) => x.id === t.config_id)!;
     const parcela = contas.findIndex((p) => p.id === c.id) + 1;
     const valor = Math.round((Number(c.valor) - Number(c.valor_recebido ?? 0)) * 100) / 100;
-    const barras = codigoBarras({
+    const santander = cfg.layout === "santander_400" || cfg.layout === "santander_240";
+    const barras = santander ? (() => {
+      const sem = "0339" + fatorVencimento(c.data_vencimento) + String(Math.round(valor * 100)).padStart(10, "0") +
+        campoLivreSantander(cfg.codigo_beneficiario, Number(t.nosso_numero), Number(t.nosso_numero_dv), cfg.carteira);
+      return sem.slice(0, 4) + dvBarras(sem) + sem.slice(4);
+    })() : codigoBarras({
       carteira: cfg.carteira, agencia: cfg.agencia, modalidade: cfg.modalidade, codigoBeneficiario: cfg.codigo_beneficiario,
       nossoNumero: Number(t.nosso_numero), nossoNumeroDv: Number(t.nosso_numero_dv), parcela, vencimento: c.data_vencimento, valor,
     });
@@ -84,9 +90,9 @@ export async function buildBoletosFaturaPdf(faturaId: string, base?: jsPDF): Pro
       if (opts?.right) pdf.text(v, x + w - 1, y + h - 1.5, { align: "right" }); else pdf.text(v, x + 1, y + h - 1.5);
     };
     const header = (y: number, right: string) => {
-      pdf.setFont("helvetica", "bold"); pdf.setFontSize(13); pdf.text("SICOOB", L, y + 6);
+      pdf.setFont("helvetica", "bold"); pdf.setFontSize(13); pdf.text(santander ? "SANTANDER" : "SICOOB", L, y + 6);
       pdf.setLineWidth(0.5); pdf.line(L + 30, y + 1, L + 30, y + 8); pdf.line(L + 48, y + 1, L + 48, y + 8);
-      pdf.setFontSize(13); pdf.text("756-0", L + 33, y + 6);
+      pdf.setFontSize(13); pdf.text(santander ? "033-7" : "756-0", L + 33, y + 6);
       pdf.setFontSize(right === linha ? 10.5 : 9); pdf.text(right, L + W, y + 6, { align: "right" });
       pdf.setLineWidth(0.5); pdf.line(L, y + 8, L + W, y + 8);
     };

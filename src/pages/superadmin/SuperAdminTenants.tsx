@@ -11,6 +11,8 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "@/lib/notice";
 import { SearchFilterCard, FilterField } from "@/components/ui/search-filter-card";
 import { InfoSimplesPanel } from "@/components/superadmin/InfoSimplesPanel";
+import { BillingLayoutsDialog } from "@/components/superadmin/BillingLayoutsDialog";
+import { Receipt } from "lucide-react";
 
 const fmtCnpj = (c: string) => c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5");
 
@@ -19,6 +21,7 @@ export default function SuperAdminTenants() {
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<TenantRow | null>(null);
+  const [billing, setBilling] = useState<TenantRow | null>(null);
   const [open, setOpen] = useState(false);
   const [branches, setBranches] = useState<BranchRow[]>([]);
   const [branchOpen, setBranchOpen] = useState(false);
@@ -122,6 +125,7 @@ export default function SuperAdminTenants() {
                   <div className="flex justify-end gap-1">
                     <Button size="icon" variant="ghost" title="Entrar em modo suporte" onClick={() => enterSupport(r)}><LogIn className="h-4 w-4" /></Button>
                     <Button size="icon" variant="ghost" title="Editar" onClick={() => { setEditing(r); setOpen(true); }}><Pencil className="h-4 w-4" /></Button>
+                    <Button size="icon" variant="ghost" title="Boletos: layouts e numeração" onClick={() => setBilling(r)}><Receipt className="h-4 w-4" /></Button>
                     <Button size="icon" variant="ghost" title={r.status === "active" ? "Suspender" : "Ativar"} onClick={() => toggleStatus(r)}
                       className={r.status === "active" ? "text-destructive hover:text-destructive" : "text-success hover:text-success"}>
                       <Power className="h-4 w-4" />
@@ -155,6 +159,7 @@ export default function SuperAdminTenants() {
         </table>
       </div>
 
+      <BillingLayoutsDialog tenant={billing} onOpenChange={(o) => !o && setBilling(null)} />
       <TenantFormDialog open={open} onOpenChange={setOpen} tenant={editing} onSaved={load}
         onMarkBranch={() => { setOpen(false); setEditingBranch(null); setBranchOpen(true); }} />
       <BranchFormDialog open={branchOpen} onOpenChange={setBranchOpen} branch={editingBranch} tenants={rows} onSaved={load}

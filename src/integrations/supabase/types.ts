@@ -901,7 +901,9 @@ export type Database = {
           beneficiario_nome: string
           carteira: string
           codigo_beneficiario: string
+          codigo_transmissao: string | null
           conta: string
+          conta_bancaria_id: string | null
           conta_dv: string
           created_at: string
           empresa_id: string | null
@@ -909,6 +911,7 @@ export type Database = {
           id: string
           juros_codigo: string
           juros_percentual: number
+          layout: string
           modalidade: string
           multa_codigo: string
           multa_percentual: number
@@ -934,7 +937,9 @@ export type Database = {
           beneficiario_nome: string
           carteira?: string
           codigo_beneficiario: string
+          codigo_transmissao?: string | null
           conta: string
+          conta_bancaria_id?: string | null
           conta_dv?: string
           created_at?: string
           empresa_id?: string | null
@@ -942,6 +947,7 @@ export type Database = {
           id?: string
           juros_codigo?: string
           juros_percentual?: number
+          layout?: string
           modalidade?: string
           multa_codigo?: string
           multa_percentual?: number
@@ -966,7 +972,9 @@ export type Database = {
           beneficiario_nome?: string
           carteira?: string
           codigo_beneficiario?: string
+          codigo_transmissao?: string | null
           conta?: string
+          conta_bancaria_id?: string | null
           conta_dv?: string
           created_at?: string
           empresa_id?: string | null
@@ -974,6 +982,7 @@ export type Database = {
           id?: string
           juros_codigo?: string
           juros_percentual?: number
+          layout?: string
           modalidade?: string
           multa_codigo?: string
           multa_percentual?: number
@@ -986,6 +995,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "cobranca_configs_conta_bancaria_id_fkey"
+            columns: ["conta_bancaria_id"]
+            isOneToOne: false
+            referencedRelation: "contas_bancarias"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "cobranca_configs_empresa_id_fkey"
             columns: ["empresa_id"]
@@ -1078,9 +1094,12 @@ export type Database = {
       contas_bancarias: {
         Row: {
           agencia: string | null
+          agencia_dv: string | null
           ativo: boolean
           banco: string | null
+          banco_codigo: string | null
           conta: string | null
+          conta_dv: string | null
           created_at: string
           empresa_id: string
           id: string
@@ -1093,9 +1112,12 @@ export type Database = {
         ComputedFields: never
         Insert: {
           agencia?: string | null
+          agencia_dv?: string | null
           ativo?: boolean
           banco?: string | null
+          banco_codigo?: string | null
           conta?: string | null
+          conta_dv?: string | null
           created_at?: string
           empresa_id: string
           id?: string
@@ -1107,9 +1129,12 @@ export type Database = {
         }
         Update: {
           agencia?: string | null
+          agencia_dv?: string | null
           ativo?: boolean
           banco?: string | null
+          banco_codigo?: string | null
           conta?: string | null
+          conta_dv?: string | null
           created_at?: string
           empresa_id?: string
           id?: string
@@ -6122,6 +6147,7 @@ export type Database = {
           focus_environment: string
           id: string
           ie: string | null
+          layouts_boleto: string[]
           logo_url: string | null
           logradouro: string | null
           municipio: string | null
@@ -6153,6 +6179,7 @@ export type Database = {
           focus_environment?: string
           id?: string
           ie?: string | null
+          layouts_boleto?: string[]
           logo_url?: string | null
           logradouro?: string | null
           municipio?: string | null
@@ -6183,6 +6210,7 @@ export type Database = {
           focus_environment?: string
           id?: string
           ie?: string | null
+          layouts_boleto?: string[]
           logo_url?: string | null
           logradouro?: string | null
           municipio?: string | null

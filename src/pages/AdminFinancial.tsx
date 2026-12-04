@@ -14,6 +14,7 @@ import { CreditCardInvoices } from "@/components/financial/CreditCardInvoices";
 import { FinancialReports } from "@/components/financial/FinancialReports";
 import { FinancialChecks } from "@/components/financial/FinancialChecks";
 import { RemessasCnab } from "@/components/financial/RemessasCnab";
+import { ContasBancarias } from "@/components/financial/ContasBancarias";
 import { useEffect, useRef, useState } from "react";
 import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -51,6 +52,7 @@ export default function AdminFinancial({ section = "payables" }: { section?: str
         {section === "invoicing" && <FinancialInvoicing />}
         {section === "forecasts" && <RevenueForecasts />}
         {section === "remessas" && <RemessasCnab />}
+        {section === "bank-accounts" && <ContasBancarias />}
         
         {section === "paid" && <FinancialPaid />}
         

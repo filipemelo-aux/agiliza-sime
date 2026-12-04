@@ -572,6 +572,43 @@ Deno.serve(async (req) => {
       return json({ ok: steps.every((s) => s.ok), steps });
     }
 
+    if (body.action === "billing_get") {
+      const p = z.object({ tenant_id: z.string().uuid() }).safeParse(body);
+      if (!p.success) return json({ error: "Dados inválidos" }, 400);
+      const [{ data: t, error: tErr }, { data: cfgs, error: cErr }] = await Promise.all([
+        admin.from("tenants").select("layouts_boleto").eq("id", p.data.tenant_id).maybeSingle(),
+        admin.from("cobranca_configs").select("id, nome, layout, banco_codigo, agencia, conta, ultimo_nosso_numero, ultimo_nsa, ativo").eq("tenant_id", p.data.tenant_id).order("nome"),
+      ]);
+      if (tErr) throw tErr;
+      if (cErr) throw cErr;
+      return json({ layouts: t?.layouts_boleto ?? [], configs: cfgs ?? [] });
+    }
+
+    if (body.action === "billing_save") {
+      const p = z.object({
+        tenant_id: z.string().uuid(),
+        layouts: z.array(z.enum(["sicoob_240", "santander_400", "santander_240"])).max(10),
+        numeracao: z.array(z.object({
+          id: z.string().uuid(),
+          ultimo_nosso_numero: z.number().int().min(0).max(9999999999),
+          ultimo_nsa: z.number().int().min(0).max(9999999),
+        })).max(50),
+      }).safeParse(body);
+      if (!p.success) return json({ error: "Dados inválidos" }, 400);
+      const { error } = await admin.from("tenants").update({ layouts_boleto: p.data.layouts }).eq("id", p.data.tenant_id);
+      if (error) throw error;
+      for (const n of p.data.numeracao) {
+        // Nunca volta a numeração para trás de títulos já emitidos.
+        const { data: maxRow } = await admin.from("boleto_titulos").select("nosso_numero").eq("config_id", n.id).order("nosso_numero", { ascending: false }).limit(1).maybeSingle();
+        if (maxRow && n.ultimo_nosso_numero < Number(maxRow.nosso_numero)) return json({ error: `Nosso número não pode ser menor que o último já emitido (${maxRow.nosso_numero}).` }, 400);
+        const { error: uErr } = await admin.from("cobranca_configs")
+          .update({ ultimo_nosso_numero: n.ultimo_nosso_numero, ultimo_nsa: n.ultimo_nsa })
+          .eq("id", n.id).eq("tenant_id", p.data.tenant_id);
+        if (uErr) throw uErr;
+      }
+      return json({ success: true });
+    }
+
     if (body.action === "set_status") {
       const p = z.object({ id: z.string().uuid(), status: z.enum(["active", "suspended"]) }).safeParse(body);
       if (!p.success) return json({ error: "Dados inválidos" }, 400);
