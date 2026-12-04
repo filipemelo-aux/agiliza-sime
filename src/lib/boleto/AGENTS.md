@@ -6,3 +6,4 @@
 
 - Each `cobranca_configs` row belongs to a `contas_bancarias` row and carries a `layout` (see `layouts.ts`); remittance/PDF dispatch by layout (Sicoob 240 → `cnab240Sicoob.ts`, Santander 400 → `cnab400Santander.ts`), and the RPC computes the nosso-número DV per layout, so adding a bank only adds a module.
 - Tenant admins manage bank accounts and billing parameters; the SuperAdmin (via `superadmin-tenants` billing actions) releases layouts per tenant (`tenants.layouts_boleto`) and is the only one who can change sequence counters (DB trigger), so a wrong layout or number never reaches the bank.
+- Boleto beneficiary name/CNPJ are derived on save from the bank account's selected establishment (never typed), so remittances always match the account's Matriz/Filial.

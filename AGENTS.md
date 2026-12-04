@@ -42,4 +42,3 @@
 - CPF is canonical in `profiles.cnpj`; `driver_documents.cpf` is a trigger mirror, so read CPF from profiles.
 - Plate dropdowns use `VehicleSelectGroups` (queries include unit_category/vehicle_type) so all pickers group alike.
 - Admin routes nest in persistent `AdminShell` (AdminLayout passthrough) so the sidebar never remounts.
-- Boleto beneficiary name/CNPJ are derived on save from the bank account's selected establishment (never typed), so remittances always match the account's Matriz/Filial.
