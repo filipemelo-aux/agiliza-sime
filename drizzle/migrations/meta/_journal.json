@@ -491,6 +491,13 @@
       "when": 1796389248438,
       "tag": "0069_vehicle_documents_to_payables",
       "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1796402550000,
+      "tag": "0070_enforce_internal_stock_reference_codes",
+      "breakpoints": true
     }
   ]
 }

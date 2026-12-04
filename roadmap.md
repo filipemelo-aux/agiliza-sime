@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Padronizar códigos por categoria: 17 referências corrigidas para PEC-0001–PEC-0017; códigos originais das notas preservados e vínculos explícitos mantidos; seis categorias, estabilidade e troca de categoria validadas com teste transacional revertido; oito testes aprovados e cadastro/estoque conferidos na sessão do usuário.
 - [x] Integrar CRLV manual MA/TO via InfoSimples, sem Gov.br: proprietário e RENAVAM cadastrais, confirmação de cobrança e download do PDF original já carregado; serviço MA obtém ROB4I08 e ROA9H77 (ambos CRLVs MA) por R$ 0,26 cada, downloads repetidos sem nova consulta; desktop/celular e bloqueio sem consentimento conferidos; 12 testes aprovados.
 - [ ] Conferir download real pelo serviço CRLV do Tocantins: integrado, mas a InfoSimples retornou API temporariamente pausada (R$ 0,00); depende da retomada pelo fornecedor, com acesso direto ao Detran disponível na janela.
 - [x] Estoque: tabelas e entrada automática por itens marcados na despesa; botão Estoque por peça; tela Frota → Estoque com entrada (com/sem conta a pagar), saída/aplicação com placa e KM; KM sugerido pelo último abastecimento em manutenções.
