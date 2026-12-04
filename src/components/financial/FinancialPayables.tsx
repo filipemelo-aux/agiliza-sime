@@ -31,6 +31,7 @@ import { getLocalDateISO, normalizeDateInput, formatDateBR } from "@/lib/date";
 
 import { ExpenseFormDialog } from "./ExpenseFormDialog";
 import { PaymentDischargeDialog, type InstallmentContext } from "./PaymentDischargeDialog";
+import { supplierKey } from "@/lib/supplierKey";
 import { BatchPaymentDialog, type BatchItem } from "./BatchPaymentDialog";
 import { formatCurrency, maskCurrency, unmaskCurrency } from "@/lib/masks";
 import { limitDisplayText } from "@/lib/displayText";
@@ -1291,8 +1292,7 @@ export function FinancialPayables() {
   const selectedUnpaidSameFavorecido = useMemo(() => {
     if (selectedRows.some(r => r.item.is_reembolso)) return false;
     const keys = new Set<string>();
-    const favKey = (e?: { favorecido_id: string | null; favorecido_nome: string | null }) =>
-      e ? (e.favorecido_id || (e.favorecido_nome || "").trim().toLowerCase()) : "";
+    const favKey = (e?: { favorecido_id: string | null; favorecido_nome: string | null }) => supplierKey(e);
     for (const id of selectedIds) {
       if (id.startsWith("inst-")) {
         const instId = id.replace("inst-", "");

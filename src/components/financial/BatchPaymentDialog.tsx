@@ -1,3 +1,4 @@
+import { supplierKey } from "@/lib/supplierKey";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -99,7 +100,7 @@ export function BatchPaymentDialog({ open, onOpenChange, items, onSaved, consoli
   const hasInstallments = items.some(i => i.tipo === "installment");
   // Agrupado: somente contas do mesmo fornecedor (por cadastro ou, sem cadastro, pelo nome)
   const mixedSuppliers = consolidated && (() => {
-    const keys = new Set(Object.values(expensesMeta).map((e: any) => e?.favorecido_id || (e?.favorecido_nome || "").trim().toLowerCase()));
+    const keys = new Set(Object.values(expensesMeta).map((e: any) => supplierKey(e)));
     return keys.size > 1;
   })();
 
