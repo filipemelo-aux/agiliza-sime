@@ -95,13 +95,16 @@ export function ContasBancarias() {
       if (e.temCobranca) {
         const c = e.cfg;
         if (!c.layout) throw new Error("Escolha o layout de remessa na aba Cobrança.");
-        if (!c.beneficiario_nome?.trim() || String(c.beneficiario_cnpj ?? "").replace(/\D/g, "").length < 11) throw new Error("Informe nome e CNPJ do beneficiário.");
+        const emp: any = (empQ.data ?? []).find((x: any) => x.id === e.conta.empresa_id);
+        const benefNome = String(emp?.razao_social ?? "").trim();
+        const benefCnpj = String(emp?.cnpj ?? "").replace(/\D/g, "");
+        if (!benefNome || benefCnpj.length < 11) throw new Error("A empresa escolhida na aba Conta não tem razão social e CNPJ cadastrados.");
         if (c.layout === "santander_400" && String(c.codigo_transmissao ?? "").replace(/\D/g, "").length < 15) throw new Error("Informe o código de transmissão do Santander.");
         const cfgPayload: Cfg = {
           conta_bancaria_id: contaId, empresa_id: e.conta.empresa_id, nome: e.conta.nome, layout: c.layout,
           banco_codigo: bancoDoLayout(c.layout), banco_nome: e.conta.banco || (bancoDoLayout(c.layout) === "033" ? "SANTANDER" : "SICOOB"),
           agencia: e.conta.agencia, agencia_dv: e.conta.agencia_dv, conta: e.conta.conta, conta_dv: e.conta.conta_dv,
-          beneficiario_nome: c.beneficiario_nome, beneficiario_cnpj: String(c.beneficiario_cnpj).replace(/\D/g, ""),
+          beneficiario_nome: benefNome, beneficiario_cnpj: benefCnpj,
           codigo_beneficiario: c.codigo_beneficiario, codigo_transmissao: c.codigo_transmissao || null, carteira: c.carteira, modalidade: c.modalidade,
           especie_titulo: c.especie_titulo, aceite: c.aceite, juros_codigo: c.juros_codigo, juros_percentual: Number(c.juros_percentual) || 0,
           multa_codigo: c.multa_codigo, multa_percentual: Number(c.multa_percentual) || 0, protesto_codigo: c.protesto_codigo,
@@ -204,8 +207,10 @@ export function ContasBancarias() {
                         </SelectContent>
                       </Select>
                     </F>
-                    <F label="Beneficiário"><Input className="h-9 text-xs" disabled={ro} value={edit.cfg.beneficiario_nome} onChange={(e) => setCfg("beneficiario_nome", e.target.value)} /></F>
-                    <F label="CNPJ do beneficiário"><Input className="h-9 text-xs" disabled={ro} value={edit.cfg.beneficiario_cnpj} onChange={(e) => setCfg("beneficiario_cnpj", e.target.value)} /></F>
+                    {(() => { const emp: any = (empQ.data ?? []).find((x: any) => x.id === edit.conta.empresa_id); return (<>
+                    <F label="Beneficiário (da empresa da conta)"><Input className="h-9 text-xs bg-muted" readOnly disabled value={emp?.razao_social ?? "Escolha a empresa na aba Conta"} /></F>
+                    <F label="CNPJ do beneficiário (da empresa da conta)"><Input className="h-9 text-xs bg-muted" readOnly disabled value={emp ? fmtCnpj(emp.cnpj) : ""} /></F>
+                    </>); })()}
                     <F label="Código do beneficiário"><Input className="h-9 text-xs" disabled={ro} value={edit.cfg.codigo_beneficiario} onChange={(e) => setCfg("codigo_beneficiario", e.target.value)} /></F>
                     {String(edit.cfg.layout).startsWith("santander") && (
                       <F label="Código de transmissão"><Input className="h-9 text-xs" disabled={ro} value={edit.cfg.codigo_transmissao ?? ""} onChange={(e) => setCfg("codigo_transmissao", e.target.value)} placeholder="20 dígitos informados pelo banco" /></F>
