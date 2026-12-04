@@ -4,6 +4,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { NoticeHost } from "@/components/NoticeHost";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AdminShell } from "@/components/AdminLayout";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
 import Auth from "./pages/Auth";
@@ -76,6 +77,7 @@ const App = () => (
             <Route path="/register" element={<Navigate to="/admin" replace />} />
             <Route path="/superadmin" element={<SuperAdminTenants />} />
             <Route path="/superadmin/*" element={<Navigate to="/superadmin" replace />} />
+            <Route element={<AdminShell />}>
             <Route path="/admin" element={<AdminDashboard />} />
             <Route path="/admin/profile" element={<Navigate to="/admin/settings" replace />} />
             <Route path="/admin/applications" element={<AdminApplications />} />
@@ -143,6 +145,7 @@ const App = () => (
              <Route path="/admin/financial/reports/checks" element={<AdminFinancial section="reports-checks" />} />
              <Route path="/admin/financial/reports/forecasts" element={<AdminFinancial section="reports-forecasts" />} />
              <Route path="/admin/financial/reports/dre" element={<AdminFinancial section="reports-dre" />} />
+            </Route>
             <Route path="/freights" element={<Navigate to="/admin" replace />} />
             <Route path="/my-applications" element={<Navigate to="/admin" replace />} />
             {/* Redirects for removed pages */}

@@ -26,7 +26,9 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { useState, useEffect, useRef, useCallback, type UIEvent } from "react";
+import { useState, useEffect, useRef, useCallback, createContext, useContext, Suspense, type UIEvent } from "react";
+import { Outlet } from "react-router-dom";
+import { Loader2 } from "lucide-react";
 import agilizaLogo from "@/assets/brand/agiliza-tms-logo.png";
 
 export const allMenuItems = [
@@ -431,7 +433,28 @@ function SidebarNav() {
   );
 }
 
+const AdminShellContext = createContext(false);
+
+/** Persistent shell: sidebar and header stay mounted; only the page area swaps. */
+export function AdminShell() {
+  return (
+    <AdminFrame>
+      <AdminShellContext.Provider value={true}>
+        <Suspense fallback={<div className="flex items-center justify-center p-10"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>}>
+          <Outlet />
+        </Suspense>
+      </AdminShellContext.Provider>
+    </AdminFrame>
+  );
+}
+
 export function AdminLayout({ children }: { children: React.ReactNode }) {
+  const insideShell = useContext(AdminShellContext);
+  if (insideShell) return <>{children}</>;
+  return <AdminFrame>{children}</AdminFrame>;
+}
+
+function AdminFrame({ children }: { children: React.ReactNode }) {
   const { user, isSuperAdmin, supportTenantId, loading } = useUserRole();
   const { name: tenantName } = useTenant();
   const navigateTo = useNavigate();
@@ -509,8 +532,11 @@ function TopHeader({ user, handleLogout }: { user: any; handleLogout: () => void
 }
 
 function SidebarContentInner({ children }: { children: React.ReactNode }) {
+  const { pathname } = useLocation();
+  const mainRef = useRef<HTMLElement>(null);
+  useEffect(() => { mainRef.current?.scrollTo({ top: 0 }); }, [pathname]);
   return (
-    <main className="page-content flex-1 min-h-0 overflow-y-auto">
+    <main ref={mainRef} className="page-content flex-1 min-h-0 overflow-y-auto">
       <PageGate>{children}</PageGate>
     </main>
   );

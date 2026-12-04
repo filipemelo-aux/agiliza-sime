@@ -12,7 +12,7 @@
 - DAMDFE uses only `damdfePdf.ts` vectors (A4 landscape, approved geometry), never HTML/canvas or Focus PDF, for identical prints.
 - SEFAZ operations on a CT-e (transmit, status, DACTE PDF, XML, CC-e, cancel) are grouped in one dialog opened by the toolbar SEFAZ button; the focus-nfe function exposes them per saved CT-e id keeping the environment consistent.
 - CT-e CFOP is derived centrally from route states, issuer state (start outside it forces 5932/6932) and service type.
-- Official fiscal glyphs (SEFAZ, MDF-e) come from the Sime SVG set stored as CDN assets and are exposed only through wrapper components in `src/components/icons`, for reuse .
+- Fiscal glyphs (SEFAZ, MDF-e) are CDN SVGs exposed only via `src/components/icons` wrappers.
 - Operational tables use tenant_id and RESTRICTIVE tenant_isolation. Server has_role permits admin/moderator/operador operations, not admin equivalence; numbering and certificate reads scope tenant, and loading effects depend on resolved access.
 - App branding uses useTenant; login stays neutral. SuperAdmin has_role('admin') applies only in tenant-scoped support mode.
 - Page-level search, period, ordering, and filter controls live in the collapsed-by-default `SearchFilterCard` titled “Filtrar”; its first row keeps the period at the left edge and the company filter (“Todas as Empresas”) at the right edge; `GlobalToolbar` is reserved for operational icon actions and non-interactive selection context.
@@ -41,3 +41,4 @@
 - Driver portal: CPF login via synthetic email; drivers lack tenant roles and use the service-role `driver-portal` function; unapproved `portal_status` blocks payment. Portal logos use global tenant branding via `branding`/`context`, not `useTenant` or CNPJ-specific assets; clear branding on CPF changes to avoid stale company logos.
 - CPF is canonical in `profiles.cnpj`; `driver_documents.cpf` is a trigger mirror, so read CPF from profiles.
 - Plate dropdowns use `VehicleSelectGroups` (queries include unit_category/vehicle_type) so all pickers group alike.
+- Admin routes nest in persistent `AdminShell` (AdminLayout passthrough) so the sidebar never remounts.
