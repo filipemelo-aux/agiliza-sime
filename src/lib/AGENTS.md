@@ -1,0 +1,1 @@
+- Accounting package statement: fresh Open Finance query per competence, saved as OFX (ofxExport.ts).

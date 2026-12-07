@@ -42,4 +42,3 @@
 - CPF is canonical in `profiles.cnpj`; `driver_documents.cpf` is a trigger mirror, so read CPF from profiles.
 - Plate dropdowns use `VehicleSelectGroups` (queries include unit_category/vehicle_type) so all pickers group alike.
 - Admin routes nest in persistent `AdminShell` (AdminLayout passthrough) so the sidebar never remounts.
-- Accounting package bank statement is a fresh Open Finance query (open-finance-sync with ignoreDedup) for the competence, saved as OFX via `ofxExport.ts`, never merged from reconciliation imports.
