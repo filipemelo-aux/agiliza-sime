@@ -495,6 +495,20 @@ Deno.serve(async (req) => {
     if (m.seguradora_nome && m.apolice_numero && !String(m.averbacao_numero || "").trim()) pend.push("número da averbação do seguro (obrigatório pela SEFAZ no modal rodoviário — informe no MDF-e em \"Definir seguradora manualmente\" › Averbação)");
     if (!m.seguradora_nome || !m.apolice_numero) pend.push("seguro da carga — seguradora e nº da apólice (preencha no MDF-e ou na configuração da empresa emitente)");
     if (chaves.length === 1 && (!produto || ncm.length !== 8)) pend.push("produto predominante e NCM (8 dígitos) da carga");
+    // Vale-pedágio: origem TAG da empresa (emitente paga) ou cliente embarcador (contratante paga)
+    const valesPed = (Array.isArray(m.vale_pedagio) ? m.vale_pedagio : []).map((v: any) => {
+      const embarcador = (v.origem || (v.pago_por === "contratante" ? "embarcador" : "tag_empresa")) === "embarcador";
+      const pagador = embarcador ? digits(v.pagador_documento) : digits(est.cnpj);
+      const valor = Number(String(v.valor ?? "").replace(/\./g, "").replace(",", ".")) || 0;
+      return { embarcador, pagador, fornecedor: digits(v.fornecedor_cnpj), comprovante: digits(v.comprovante), valor, tipo: v.dispositivo === "cupom" ? "02" : v.dispositivo === "cartao" ? "03" : "01" };
+    });
+    valesPed.forEach((v: any, i: number) => {
+      const n = valesPed.length > 1 ? ` (vale ${i + 1})` : "";
+      if (v.fornecedor.length !== 14) pend.push(`CNPJ da operadora do vale-pedágio${n}`);
+      if (!v.comprovante) pend.push(`comprovante do vale-pedágio${n}`);
+      if (v.valor <= 0) pend.push(`valor do vale-pedágio${n}`);
+      if (v.embarcador && (![11, 14].includes(v.pagador.length) || v.pagador === digits(est.cnpj))) pend.push(`CPF/CNPJ do embarcador que pagou o vale-pedágio${n}`);
+    });
     if (pend.length) return json({ success: false, status: "validacao", motivo_rejeicao: `Faltando: ${pend.join("; ")}.` });
     if (ncm !== digits(m.ncm) || produto !== m.produto_predominante) {
       await supabase.from("mdfe").update({ ncm, produto_predominante: produto }).eq("id", mdfeId);
@@ -584,6 +598,7 @@ Deno.serve(async (req) => {
         ...(digits(m.contratado_documento).length >= 11 && digits(m.contratado_documento) !== digits(est.cnpj) ? { contratantes: [digits(m.contratado_documento).length === 14 ? { cnpj: digits(m.contratado_documento) } : { cpf: digits(m.contratado_documento) }] } : {}),
         ...(m.ciot_numero ? { ciot: [{ ciot: digits(m.ciot_numero), ...(digits(m.ciot_documento).length === 14 ? { cnpj_responsavel: digits(m.ciot_documento) } : digits(m.ciot_documento).length === 11 ? { cpf_responsavel: digits(m.ciot_documento) } : {}) }] } : {}),
         placa_veiculo: plate(m.placa_veiculo), tara_veiculo: isCavalo ? 9000 : 7000, tipo_rodado_veiculo: tipoRodado, tipo_carroceria_veiculo: isCavalo ? "00" : "02", uf_licenciamento_veiculo: ufLic, condutores,
+        ...(valesPed.length ? { vales_pedagio: valesPed.map((v: any) => ({ cnpj_fornecedor: v.fornecedor, ...(v.pagador.length === 14 ? { cnpj_responsavel: v.pagador } : { cpf_responsavel: v.pagador }), numero_comprovante: v.comprovante, valor_vale_pedagio: v.valor.toFixed(2), tipo_vale_pedagio: v.tipo })) } : {}),
         ...(reboques.length ? { veiculos_reboque: reboques.map((p) => ({ placa: p, tara: 7000, capacidade_kg: 35000, tipo_carroceria: "02", uf_licenciamento: ufLic })) } : {}),
         // Carga lotação: informações de pagamento do frete (rejeição 302)
         ...(tomadorDoc.length >= 11 && (chaves.length === 1 || pm) ? { pagamentos: [{ ...(tomadorNome ? { nome: tomadorNome } : {}), ...(tomadorDoc.length === 14 ? { cnpj: tomadorDoc } : { cpf: tomadorDoc }), componentes: [{ tipo: "04", valor: valorPag }], valor_total_contrato: valorPag, forma_pagamento: "0", pix: digits(est.cnpj) }] } : {}),

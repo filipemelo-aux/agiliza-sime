@@ -17,6 +17,7 @@ import { PersonSearchInput } from "./PersonSearchInput";
 import { maskPlate, maskPlateInput, maskCEP, maskDocument, maskCurrency, unmaskCurrency } from "@/lib/masks";
 import { formatCurrency } from "@/lib/masks";
 import { driverCpf, resolveMdfeDrivers } from "./mdfeDrivers";
+import { OPERADORAS_VP, novoValePedagio, validarValesPedagio, type ValePedagio, type OrigemVP } from "@/lib/fiscal/valePedagio";
 
 const UFS = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 const TIPOS_CARGA = [
@@ -39,7 +40,7 @@ type CteLite = {
 
 const CTE_FIELDS = "id,numero,chave_acesso,status,data_emissao,remetente_nome,destinatario_nome,peso_bruto,valor_carga,valor_frete,uf_origem,uf_destino,municipio_origem_nome,municipio_destino_nome,municipio_origem_ibge,municipio_destino_ibge,establishment_id,placa_veiculo,rntrc,motorista_id,motorista_nome,veiculo_id,reboque1_placa,reboque2_placa,contratado_id,contratado_nome,contratado_documento,produto_predominante,seguradora_nome,seguradora_cnpj,apolice_numero,averbacao_numero,info_quantidade,nfe_detalhes";
 
-type Pedagio = { pago_por: string; dispositivo: string; fornecedor_nome: string; fornecedor_cnpj: string; comprovante: string; valor: string };
+type Pedagio = ValePedagio;
 type Condutor = { id: string; nome: string; cpf?: string | null };
 
 function FormBlock({
@@ -290,6 +291,8 @@ export function MdfeFormDialog({ open, onOpenChange, editing, initialCteIds, onS
     if (!form.uf_carregamento || !form.uf_descarregamento) return toast({ title: "Informe UF de origem e destino", variant: "destructive" });
     if (!form.placa_veiculo) return toast({ title: "Informe a placa do veículo", variant: "destructive" });
     if (ctes.length === 0 && form.chaves_cte_terceiros.length === 0) return toast({ title: "Vincule pelo menos um CT-e", variant: "destructive" });
+    { const pend = validarValesPedagio(form.vale_pedagio, establishments.find((e) => e.id === form.establishment_id)?.cnpj || "");
+      if (pend.length) return toast({ title: "Vale-pedágio incompleto", description: `Faltando: ${pend.join("; ")}.`, variant: "destructive" }); }
     setSaving(true);
     try {
     const [driver, ...extras] = await resolveMdfeDrivers([
@@ -461,9 +464,21 @@ export function MdfeFormDialog({ open, onOpenChange, editing, initialCteIds, onS
             {form.ciot_manual && <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2"><F label="Número do CIOT"><Input className="h-8 text-xs" maxLength={12} value={form.ciot_numero || ""} onChange={(e) => set("ciot_numero", e.target.value.replace(/\D/g, ""))} /></F><F label="CPF/CNPJ do responsável"><Input className="h-8 text-xs" value={form.ciot_documento || ""} onChange={(e) => set("ciot_documento", e.target.value)} /></F></div>}
           </FormBlock>
 
-          <FormBlock icon={MapPin} title="8. Vale-pedágio" summary={`${form.vale_pedagio.length} registro(s)`} defaultOpen={false}>
-            {form.vale_pedagio.map((pedagio, i) => { const updatePedagio = (key: keyof Pedagio, value: string) => set("vale_pedagio", form.vale_pedagio.map((item, index) => index === i ? { ...item, [key]: value } : item)); return <div key={i} className="grid grid-cols-1 items-end gap-2 rounded-md border border-border bg-muted/40 p-2 sm:grid-cols-2 md:grid-cols-6"><F label="Pago por"><Select value={pedagio.pago_por} onValueChange={(v) => updatePedagio("pago_por", v)}><SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="emitente">Emitente</SelectItem><SelectItem value="contratante">Contratante</SelectItem></SelectContent></Select></F><F label="Dispositivo"><Select value={pedagio.dispositivo} onValueChange={(v) => updatePedagio("dispositivo", v)}><SelectTrigger className="h-8 text-xs"><SelectValue placeholder="—" /></SelectTrigger><SelectContent><SelectItem value="tag">Tag</SelectItem><SelectItem value="cupom">Cupom</SelectItem><SelectItem value="cartao">Cartão</SelectItem></SelectContent></Select></F><F label="Fornecedora"><Input className="h-8 text-xs" value={pedagio.fornecedor_nome} onChange={(e) => updatePedagio("fornecedor_nome", e.target.value)} /></F><F label="CNPJ"><Input className="h-8 text-xs" value={pedagio.fornecedor_cnpj} onChange={(e) => updatePedagio("fornecedor_cnpj", e.target.value)} /></F><F label="Comprovante"><Input className="h-8 text-xs" value={pedagio.comprovante} onChange={(e) => updatePedagio("comprovante", e.target.value)} /></F><div className="flex gap-1"><F label="Valor" className="flex-1"><Input className="h-8 text-xs" value={pedagio.valor} onChange={(e) => updatePedagio("valor", e.target.value)} /></F><Button variant="ghost" size="icon" className="h-8 w-8 self-end" onClick={() => set("vale_pedagio", form.vale_pedagio.filter((_, index) => index !== i))}><Trash2 className="h-4 w-4" /></Button></div></div>; })}
-            <Button variant="outline" size="sm" className="h-8 w-fit text-xs" onClick={() => set("vale_pedagio", [...form.vale_pedagio, { pago_por: "emitente", dispositivo: "", fornecedor_nome: "", fornecedor_cnpj: "", comprovante: "", valor: "" }])}><Plus className="mr-1 h-4 w-4" /> Adicionar vale-pedágio</Button>
+          <FormBlock icon={MapPin} title="8. Vale-pedágio" summary={form.vale_pedagio.length ? `${form.vale_pedagio.length} registro(s)` : "Sem vale-pedágio"} defaultOpen={false}>
+            <p className="text-[11px] text-muted-foreground">Informe quando houver vale-pedágio na viagem: pela TAG da própria empresa ou fornecido pelo cliente embarcador. Comprovante, operadora e valor são obrigatórios.</p>
+            {form.vale_pedagio.map((pedagio, i) => {
+              const upd = (patch: Partial<Pedagio>) => set("vale_pedagio", form.vale_pedagio.map((item, index) => index === i ? { ...item, ...patch } : item));
+              const origem: OrigemVP = pedagio.origem || (pedagio.pago_por === "contratante" ? "embarcador" : "tag_empresa");
+              return <div key={i} className="grid grid-cols-1 items-end gap-2 rounded-md border border-border bg-muted/40 p-2 sm:grid-cols-2 md:grid-cols-4">
+                <F label="Origem *"><Select value={origem} onValueChange={(v) => upd({ origem: v as OrigemVP, pago_por: v === "embarcador" ? "contratante" : "emitente", pagador_documento: v === "embarcador" ? pedagio.pagador_documento : "" })}><SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="tag_empresa">Via TAG da empresa</SelectItem><SelectItem value="embarcador">Via cliente embarcador</SelectItem></SelectContent></Select></F>
+                <F label="Dispositivo *"><Select value={pedagio.dispositivo} onValueChange={(v) => upd({ dispositivo: v })}><SelectTrigger className="h-8 text-xs"><SelectValue placeholder="—" /></SelectTrigger><SelectContent><SelectItem value="tag">Tag</SelectItem><SelectItem value="cupom">Cupom</SelectItem><SelectItem value="cartao">Cartão</SelectItem></SelectContent></Select></F>
+                <F label="Operadora *"><Select value={OPERADORAS_VP.includes(pedagio.fornecedor_nome) ? pedagio.fornecedor_nome : pedagio.fornecedor_nome ? "Outra" : ""} onValueChange={(v) => upd({ fornecedor_nome: v === "Outra" ? "" : v })}><SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Selecione" /></SelectTrigger><SelectContent>{OPERADORAS_VP.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent></Select></F>
+                <F label="CNPJ da operadora *"><Input className="h-8 text-xs" value={maskDocument(pedagio.fornecedor_cnpj || "")} onChange={(e) => upd({ fornecedor_cnpj: e.target.value.replace(/\D/g, "").slice(0, 14) })} /></F>
+                {origem === "embarcador" && <F label="CPF/CNPJ do embarcador pagador *"><Input className="h-8 text-xs" value={maskDocument(pedagio.pagador_documento || "")} onChange={(e) => upd({ pagador_documento: e.target.value.replace(/\D/g, "").slice(0, 14) })} /></F>}
+                <F label="Nº do comprovante *"><Input className="h-8 text-xs" maxLength={20} value={pedagio.comprovante} onChange={(e) => upd({ comprovante: e.target.value.replace(/\D/g, "") })} /></F>
+                <div className="flex gap-1"><F label="Valor *" className="flex-1"><Input className="h-8 text-xs" value={pedagio.valor} onChange={(e) => upd({ valor: e.target.value.replace(/[^\d,]/g, "") })} placeholder="0,00" /></F><Button variant="ghost" size="icon" className="h-8 w-8 self-end" onClick={() => set("vale_pedagio", form.vale_pedagio.filter((_, index) => index !== i))}><Trash2 className="h-4 w-4" /></Button></div>
+              </div>; })}
+            <Button variant="outline" size="sm" className="h-8 w-fit text-xs" onClick={() => set("vale_pedagio", [...form.vale_pedagio, novoValePedagio()])}><Plus className="mr-1 h-4 w-4" /> Adicionar vale-pedágio</Button>
           </FormBlock>
         </div>
 
