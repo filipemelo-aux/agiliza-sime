@@ -23,6 +23,13 @@ import { PersonSearchInput } from "./PersonSearchInput";
 import { CteDescontoFields, emptyDesconto, calcDescontoTotal, type DescontoState } from "./CteDescontoFields";
 import type { Cte } from "@/pages/FreightCte";
 import { buildFullContractHtml, openPrintWindow } from "./freightContractPrint";
+import { getLocalDateISO, normalizeDateInput } from "@/lib/date";
+import {
+  buildFreightPaymentParts,
+  roundFreightMoney,
+  validateFreightPayment,
+  type FreightPaymentMode,
+} from "@/lib/freightContractPayment";
 
 interface Props {
   open: boolean;
@@ -51,8 +58,12 @@ interface ContractForm {
   natureza_carga: string;
   peso_kg: string;
   valor_tonelada: string;
+  tipo_pagamento: FreightPaymentMode;
+  valor_adiantamento: string;
   forma_pagamento: string;
   numero_cheque: string;
+  saldo_forma_pagamento: string;
+  data_vencimento_saldo: string;
   observacoes: string;
 }
 
@@ -82,8 +93,12 @@ const empty: ContractForm = {
   natureza_carga: "",
   peso_kg: "",
   valor_tonelada: "",
+  tipo_pagamento: "total",
+  valor_adiantamento: "",
   forma_pagamento: "",
   numero_cheque: "",
+  saldo_forma_pagamento: "pix",
+  data_vencimento_saldo: "",
   observacoes: "",
 };
 
@@ -112,6 +127,8 @@ export function FreightContractDialog({ open, onOpenChange, cte, onSaved, contra
   const [checkExpenseId, setCheckExpenseId] = useState<string | null>(null);
   const [modoValor, setModoValor] = useState<"tonelada" | "total">("tonelada");
   const [valorTotalManual, setValorTotalManual] = useState("");
+  const [primaryPaymentLocked, setPrimaryPaymentLocked] = useState(false);
+  const [balancePaymentLocked, setBalancePaymentLocked] = useState(false);
   const isEdit = !!contractId;
 
   // Pré-preenche a partir do CT-e (e busca veículo/proprietário) ou carrega contrato existente em modo edição
@@ -121,6 +138,8 @@ export function FreightContractDialog({ open, onOpenChange, cte, onSaved, contra
     setDesconto(emptyDesconto);
     setModoValor("tonelada");
     setValorTotalManual("");
+    setPrimaryPaymentLocked(false);
+    setBalancePaymentLocked(false);
 
     const initEdit = async () => {
       const { data: c } = await supabase
@@ -152,10 +171,28 @@ export function FreightContractDialog({ open, onOpenChange, cte, onSaved, contra
         valor_tonelada: (c as any).valor_tonelada
           ? maskCurrency(String(Math.round(Number((c as any).valor_tonelada) * 100)))
           : "",
+        tipo_pagamento: ((c as any).tipo_pagamento as FreightPaymentMode) || "total",
+        valor_adiantamento: Number((c as any).valor_adiantamento || 0) > 0
+          ? maskCurrency(String(Math.round(Number((c as any).valor_adiantamento) * 100)))
+          : "",
         forma_pagamento: (c as any).forma_pagamento || "",
         numero_cheque: (c as any).numero_cheque || "",
+        saldo_forma_pagamento: (c as any).saldo_forma_pagamento || "pix",
+        data_vencimento_saldo: (c as any).data_vencimento_saldo || "",
         observacoes: cleanObs,
       });
+
+      const expenseIds = [(c as any).expense_id, (c as any).saldo_expense_id].filter(Boolean);
+      if (expenseIds.length > 0) {
+        const { data: payables } = await supabase
+          .from("expenses")
+          .select("id, status")
+          .in("id", expenseIds);
+        const primary = (payables || []).find((p) => p.id === (c as any).expense_id);
+        const balance = (payables || []).find((p) => p.id === (c as any).saldo_expense_id);
+        setPrimaryPaymentLocked(primary?.status === "pago" || primary?.status === "parcial");
+        setBalancePaymentLocked(balance?.status === "pago" || balance?.status === "parcial");
+      }
     };
 
     if (isEdit) {
@@ -180,11 +217,12 @@ export function FreightContractDialog({ open, onOpenChange, cte, onSaved, contra
           .maybeSingle();
         vehicle = v;
         if (vehicle?.owner_id) {
-          // vehicles.owner_id referencia auth.users.id → buscar profile via user_id
+          // O cadastro atual usa profiles.id; o fallback mantém vínculos antigos por auth.users.id.
           const { data: p } = await supabase
             .from("profiles")
             .select("id, user_id, full_name, razao_social, cnpj, person_type, category, is_owner")
-            .eq("user_id", vehicle.owner_id)
+            .or(`id.eq.${vehicle.owner_id},user_id.eq.${vehicle.owner_id}`)
+            .limit(1)
             .maybeSingle();
           owner = p;
         }
@@ -309,8 +347,12 @@ export function FreightContractDialog({ open, onOpenChange, cte, onSaved, contra
         // Valor por tonelada deixado em branco propositalmente para o usuário
         // negociar o frete terceiro sem herdar o valor do CT-e.
         valor_tonelada: "",
+        tipo_pagamento: "total",
+        valor_adiantamento: "",
         forma_pagamento: "",
         numero_cheque: "",
+        saldo_forma_pagamento: "pix",
+        data_vencimento_saldo: normalizeDateInput(linkedCte.data_emissao) || getLocalDateISO(),
         observacoes: "",
       });
     };
@@ -332,6 +374,13 @@ export function FreightContractDialog({ open, onOpenChange, cte, onSaved, contra
   );
   const descontoTotal = useMemo(() => calcDescontoTotal(desconto), [desconto]);
   const valorTotal = useMemo(() => +(valorBruto - descontoTotal).toFixed(2), [valorBruto, descontoTotal]);
+  const isSplitPayment = form.tipo_pagamento === "adiantamento_saldo";
+  const valorAdiantamento = roundFreightMoney(Number(unmaskCurrency(form.valor_adiantamento)) || 0);
+  const paymentParts = useMemo(
+    () => buildFreightPaymentParts(form.tipo_pagamento, valorTotal, valorAdiantamento),
+    [form.tipo_pagamento, valorTotal, valorAdiantamento],
+  );
+  const valorSaldo = paymentParts.find((part) => part.kind === "saldo")?.amount || 0;
 
   const handleSave = async () => {
     if (!cte) return;
@@ -351,14 +400,32 @@ export function FreightContractDialog({ open, onOpenChange, cte, onSaved, contra
       });
       return;
     }
+    const paymentError = validateFreightPayment(
+      form.tipo_pagamento,
+      valorTotal,
+      valorAdiantamento,
+      form.forma_pagamento,
+    );
+    if (paymentError) {
+      toast({ title: "Pagamento inválido", description: paymentError, variant: "destructive" });
+      return;
+    }
 
     setSaving(true);
     try {
       const obs = buildObservacoesComDesconto(form.observacoes, desconto, descontoTotal, valorBruto) || null;
+      const paymentPayload = {
+        _tipo_pagamento: form.tipo_pagamento,
+        _valor_adiantamento: isSplitPayment ? valorAdiantamento : 0,
+        _forma_pagamento: form.forma_pagamento || null,
+        _numero_cheque: form.forma_pagamento === "cheque" ? (form.numero_cheque.trim() || null) : null,
+        _saldo_forma_pagamento: isSplitPayment ? (form.saldo_forma_pagamento || "pix") : "pix",
+        _data_vencimento_saldo: isSplitPayment ? (form.data_vencimento_saldo || null) : null,
+      };
       let resultId: string;
 
       if (isEdit && contractId) {
-        const { error } = await supabase.rpc("update_freight_contract_with_payable", {
+        const { error } = await supabase.rpc("update_freight_contract_with_payables", {
           _contract_id: contractId,
           _contratado_id: form.contratado_id,
           _contratado_nome: maskName(form.contratado_nome),
@@ -380,11 +447,12 @@ export function FreightContractDialog({ open, onOpenChange, cte, onSaved, contra
           _valor_total: valorTotal,
           _observacoes: obs,
           _user_id: user?.id ?? null,
+          ...paymentPayload,
         });
         if (error) throw error;
         resultId = contractId;
       } else {
-        const { data, error } = await supabase.rpc("create_freight_contract_with_payable", {
+        const { data, error } = await supabase.rpc("create_freight_contract_with_payables", {
           _cte_id: cte.id,
           _establishment_id: cte.establishment_id || null,
           _contratado_id: form.contratado_id,
@@ -407,37 +475,26 @@ export function FreightContractDialog({ open, onOpenChange, cte, onSaved, contra
           _valor_total: valorTotal,
           _observacoes: obs,
           _user_id: user?.id ?? null,
+          ...paymentPayload,
         });
         if (error) throw error;
         resultId = data as string;
       }
 
-      // Persiste a forma de pagamento (e número do cheque) no contrato e na conta a pagar vinculada
-      const numeroChequeVal = form.forma_pagamento === "cheque" ? (form.numero_cheque.trim() || null) : null;
-      await supabase
+      const { data: created, error: createdError } = await supabase
         .from("freight_contracts")
-        .update({ forma_pagamento: form.forma_pagamento || null, numero_cheque: numeroChequeVal } as any)
-        .eq("id", resultId);
-
-      const { data: created } = await supabase
-        .from("freight_contracts")
-        .select("id, numero, expense_id")
+        .select("id, numero, expense_id, saldo_expense_id")
         .eq("id", resultId)
         .single();
+      if (createdError) throw createdError;
 
-      if ((created as any)?.expense_id) {
-        await supabase
-          .from("expenses")
-          .update({ forma_pagamento: form.forma_pagamento || null, numero_cheque: numeroChequeVal } as any)
-          .eq("id", (created as any).expense_id);
-        setCheckExpenseId((created as any).expense_id);
-      }
+      if (created?.expense_id) setCheckExpenseId(created.expense_id);
 
       setSavedContract({ id: created!.id, numero: created!.numero });
       toast({
         title: isEdit ? "Contrato atualizado" : "Contrato gerado",
         description: valorTotal > 0
-          ? `Contrato Nº ${created!.numero} ${isEdit ? "atualizado" : "criado"} e conta a pagar sincronizada.`
+          ? `Contrato Nº ${created!.numero} ${isEdit ? "atualizado" : "criado"} e ${isSplitPayment ? "contas do adiantamento e do saldo sincronizadas" : "conta a pagar sincronizada"}.`
           : `Contrato Nº ${created!.numero} ${isEdit ? "atualizado" : "criado"} sem conta a pagar (descontos zeraram o valor).`,
       });
       onSaved?.();
@@ -471,6 +528,11 @@ export function FreightContractDialog({ open, onOpenChange, cte, onSaved, contra
       peso_kg: Number(form.peso_kg) || 0,
       valor_tonelada: valorTon,
       valor_total: valorTotal,
+      tipo_pagamento: form.tipo_pagamento,
+      valor_adiantamento: isSplitPayment ? valorAdiantamento : 0,
+      valor_saldo: isSplitPayment ? valorSaldo : 0,
+      forma_pagamento: form.forma_pagamento || null,
+      saldo_forma_pagamento: isSplitPayment ? form.saldo_forma_pagamento : null,
       observacoes: buildObservacoesComDesconto(form.observacoes, desconto, descontoTotal, valorBruto),
       cte_id: (cte as any).id,
       establishment_id: (cte as any).establishment_id ?? null,
@@ -488,8 +550,8 @@ export function FreightContractDialog({ open, onOpenChange, cte, onSaved, contra
           </DialogTitle>
           <DialogDescription>
             {isEdit
-              ? "Edite os dados do contrato. A conta a pagar vinculada será atualizada automaticamente."
-              : "Contrato de fretamento entre SIME (contratante) e o contratado (subcontratado). Será gerada conta a pagar à vista no plano \"Frete Terceiros\"."}
+              ? "Edite os dados do contrato. As contas a pagar pendentes serão atualizadas automaticamente."
+              : "Escolha frete total ou adiantamento com saldo. As contas a pagar serão geradas no plano \"Frete Terceiros\"."}
           </DialogDescription>
         </DialogHeader>
 
@@ -674,6 +736,7 @@ export function FreightContractDialog({ open, onOpenChange, cte, onSaved, contra
                   size="sm"
                   variant={modoValor === "tonelada" ? "default" : "ghost"}
                   className="h-7 text-xs px-3"
+                  disabled={balancePaymentLocked}
                   onClick={() => setModoValor("tonelada")}
                 >
                   Por tonelada
@@ -683,6 +746,7 @@ export function FreightContractDialog({ open, onOpenChange, cte, onSaved, contra
                   size="sm"
                   variant={modoValor === "total" ? "default" : "ghost"}
                   className="h-7 text-xs px-3"
+                  disabled={balancePaymentLocked}
                   onClick={() => {
                     setModoValor("total");
                     if (!unmaskCurrency(valorTotalManual) || Number(unmaskCurrency(valorTotalManual)) === 0) {
@@ -700,6 +764,7 @@ export function FreightContractDialog({ open, onOpenChange, cte, onSaved, contra
                   <Input
                     type="number"
                     value={form.peso_kg}
+                    disabled={balancePaymentLocked}
                     onChange={(e) => setForm((f) => ({ ...f, peso_kg: e.target.value }))}
                   />
                   <p className="text-[10px] text-muted-foreground mt-1">
@@ -711,6 +776,7 @@ export function FreightContractDialog({ open, onOpenChange, cte, onSaved, contra
                     <Label className="text-xs">Valor por tonelada *</Label>
                     <Input
                       value={form.valor_tonelada}
+                      disabled={balancePaymentLocked}
                       onChange={(e) => setForm((f) => ({ ...f, valor_tonelada: maskCurrency(e.target.value) }))}
                       placeholder="R$ 0,00"
                     />
@@ -720,6 +786,7 @@ export function FreightContractDialog({ open, onOpenChange, cte, onSaved, contra
                     <Label className="text-xs">Valor bruto total *</Label>
                     <Input
                       value={valorTotalManual}
+                      disabled={balancePaymentLocked}
                       onChange={(e) => setValorTotalManual(maskCurrency(e.target.value))}
                       placeholder="R$ 0,00"
                     />
@@ -734,7 +801,9 @@ export function FreightContractDialog({ open, onOpenChange, cte, onSaved, contra
                 <span className="font-semibold text-sm">{formatCurrency(valorBruto)}</span>
               </div>
 
-              <CteDescontoFields value={desconto} onChange={setDesconto} />
+              <fieldset disabled={balancePaymentLocked} className="contents">
+                <CteDescontoFields value={desconto} onChange={setDesconto} />
+              </fieldset>
 
               <div className="bg-primary/5 border border-primary/20 rounded-md px-3 py-2 flex items-center justify-between">
                 <span className="text-xs text-muted-foreground">Valor total a pagar (frete terceiro)</span>
@@ -757,31 +826,122 @@ export function FreightContractDialog({ open, onOpenChange, cte, onSaved, contra
               <div className="flex items-center gap-2 text-sm font-semibold">
                 <Coins className="w-4 h-4" /> Pagamento ao Contratado
               </div>
+
               <div>
-                <Label className="text-xs">Forma de pagamento</Label>
-                <Select
-                  value={form.forma_pagamento}
-                  onValueChange={(v) => setForm((f) => ({ ...f, forma_pagamento: v, numero_cheque: v === "cheque" ? f.numero_cheque : "" }))}
+                <Label className="text-xs">Modalidade do pagamento</Label>
+                <RadioGroup
+                  value={form.tipo_pagamento}
+                  disabled={primaryPaymentLocked || balancePaymentLocked}
+                  onValueChange={(value) => setForm((f) => ({
+                    ...f,
+                    tipo_pagamento: value as FreightPaymentMode,
+                    valor_adiantamento: value === "total" ? "" : f.valor_adiantamento,
+                    saldo_forma_pagamento: value === "adiantamento_saldo" ? (f.saldo_forma_pagamento || "pix") : "pix",
+                  }))}
+                  className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-1"
                 >
-                  <SelectTrigger className="h-9"><SelectValue placeholder="Selecione..." /></SelectTrigger>
-                  <SelectContent>
-                    {FORMA_PAGAMENTO_OPTIONS.map((o) => (
-                      <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <p className="text-[10px] text-muted-foreground mt-1">
-                  A conta a pagar gerada será registrada com esta forma de pagamento.
-                </p>
+                  <Label
+                    htmlFor="pagamento-total"
+                    className={`flex items-center gap-2 rounded-md border px-3 py-2 text-xs font-normal cursor-pointer ${form.tipo_pagamento === "total" ? "border-primary bg-primary/5" : ""}`}
+                  >
+                    <RadioGroupItem id="pagamento-total" value="total" />
+                    Frete total — uma conta a pagar
+                  </Label>
+                  <Label
+                    htmlFor="pagamento-adiantamento"
+                    className={`flex items-center gap-2 rounded-md border px-3 py-2 text-xs font-normal cursor-pointer ${form.tipo_pagamento === "adiantamento_saldo" ? "border-primary bg-primary/5" : ""}`}
+                  >
+                    <RadioGroupItem id="pagamento-adiantamento" value="adiantamento_saldo" />
+                    Adiantamento + saldo — duas contas
+                  </Label>
+                </RadioGroup>
               </div>
+
+              {isSplitPayment && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <Label className="text-xs">Valor do adiantamento *</Label>
+                    <Input
+                      value={form.valor_adiantamento}
+                      disabled={primaryPaymentLocked || balancePaymentLocked}
+                      onChange={(e) => setForm((f) => ({ ...f, valor_adiantamento: maskCurrency(e.target.value) }))}
+                      placeholder="R$ 0,00"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-xs">Saldo do frete</Label>
+                    <Input value={formatCurrency(valorSaldo)} readOnly disabled className="font-semibold" />
+                  </div>
+                </div>
+              )}
+
+              <div className={isSplitPayment ? "grid grid-cols-1 sm:grid-cols-2 gap-3" : ""}>
+                <div>
+                  <Label className="text-xs">{isSplitPayment ? "Forma de pagamento do adiantamento *" : "Forma de pagamento"}</Label>
+                  <Select
+                    value={form.forma_pagamento}
+                    disabled={primaryPaymentLocked || balancePaymentLocked}
+                    onValueChange={(v) => setForm((f) => ({ ...f, forma_pagamento: v, numero_cheque: v === "cheque" ? f.numero_cheque : "" }))}
+                  >
+                    <SelectTrigger className="h-9"><SelectValue placeholder="Selecione..." /></SelectTrigger>
+                    <SelectContent>
+                      {FORMA_PAGAMENTO_OPTIONS.map((o) => (
+                        <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {isSplitPayment && (
+                  <div>
+                    <Label className="text-xs">Forma de pagamento do saldo</Label>
+                    <Select
+                      value={form.saldo_forma_pagamento}
+                      disabled={balancePaymentLocked}
+                      onValueChange={(value) => setForm((f) => ({ ...f, saldo_forma_pagamento: value }))}
+                    >
+                      <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {FORMA_PAGAMENTO_OPTIONS.map((o) => (
+                          <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+              </div>
+
+              {isSplitPayment && (
+                <div>
+                  <Label className="text-xs">Vencimento previsto do saldo</Label>
+                  <Input
+                    type="date"
+                    className="h-9"
+                    value={form.data_vencimento_saldo}
+                    disabled={balancePaymentLocked}
+                    onChange={(e) => setForm((f) => ({ ...f, data_vencimento_saldo: e.target.value }))}
+                  />
+                  <p className="text-[10px] text-muted-foreground mt-1">
+                    O saldo será pago após a entrega da mercadoria e a apresentação do comprovante.
+                  </p>
+                </div>
+              )}
+
+              {(primaryPaymentLocked || balancePaymentLocked) && (
+                <p className="text-[10px] text-muted-foreground">
+                  {primaryPaymentLocked && "O adiantamento ou frete já possui pagamento e seu valor está protegido. "}
+                  {balancePaymentLocked && "O saldo já possui pagamento e seus valores estão protegidos."}
+                </p>
+              )}
 
               {form.forma_pagamento === "cheque" && (
                 <div className="rounded-md border border-border bg-muted/30 p-3 grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                   <div>
-                    <Label className="text-xs">Número do Cheque</Label>
+                    <Label className="text-xs">Número do Cheque{isSplitPayment ? " do Adiantamento" : ""}</Label>
                     <Input
                       className="h-9"
                       value={form.numero_cheque}
+                      disabled={primaryPaymentLocked || balancePaymentLocked}
                       onChange={(e) => setForm((f) => ({ ...f, numero_cheque: e.target.value }))}
                       placeholder="Ex: 000123"
                     />
@@ -789,9 +949,10 @@ export function FreightContractDialog({ open, onOpenChange, cte, onSaved, contra
                   <Button
                     type="button"
                     className="h-9 gap-1.5"
+                    disabled={primaryPaymentLocked || balancePaymentLocked}
                     onClick={() => {
-                      if (valorTotal <= 0) {
-                        toast({ title: "Informe peso e valor por tonelada antes de emitir o cheque", variant: "destructive" });
+                      if ((isSplitPayment ? valorAdiantamento : valorTotal) <= 0) {
+                        toast({ title: "Informe os valores antes de emitir o cheque", variant: "destructive" });
                         return;
                       }
                       setCheckDialogOpen(true);
@@ -815,7 +976,7 @@ export function FreightContractDialog({ open, onOpenChange, cte, onSaved, contra
                 </Button>
                 <Button className="flex-1 gap-2" onClick={handleSave} disabled={saving}>
                   {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-                  {isEdit ? "Salvar Alterações" : "Gerar Contrato e Conta a Pagar"}
+                  {isEdit ? "Salvar Alterações" : isSplitPayment ? "Gerar Contrato e 2 Contas a Pagar" : "Gerar Contrato e Conta a Pagar"}
                 </Button>
               </>
             ) : (
@@ -841,7 +1002,7 @@ export function FreightContractDialog({ open, onOpenChange, cte, onSaved, contra
           freightContractId: savedContract?.id || contractId || null,
           empresaId: cte?.establishment_id || null,
           vinculoTipo: "contrato_frete",
-          valor: valorTotal,
+          valor: isSplitPayment ? valorAdiantamento : valorTotal,
           nominal: form.motorista_nome?.trim() || form.contratado_nome?.trim() || "",
           data: new Date().toISOString().slice(0, 10),
           historico: `Contrato de frete${savedContract ? ` Nº ${savedContract.numero}` : ""}${form.placa_veiculo ? ` - ${form.placa_veiculo}` : ""}`,

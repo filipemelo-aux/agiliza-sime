@@ -53,9 +53,16 @@ interface FreightContractRow {
   peso_kg: number;
   valor_tonelada: number;
   valor_total: number;
+  tipo_pagamento: "total" | "adiantamento_saldo";
+  valor_adiantamento: number;
+  valor_saldo: number;
+  forma_pagamento: string | null;
+  saldo_forma_pagamento: string | null;
+  data_vencimento_saldo: string | null;
   observacoes: string | null;
   cte_id: string;
   expense_id: string | null;
+  saldo_expense_id: string | null;
   cte?: {
     numero: number | null;
     serie: number | null;
@@ -65,6 +72,32 @@ interface FreightContractRow {
     destinatario_nome?: string | null;
   } | null;
   payable?: { status: string; data_pagamento: string | null } | null;
+  saldo_payable?: { status: string; data_pagamento: string | null } | null;
+}
+
+const lockedPayable = (status?: string | null) => status === "pago" || status === "parcial";
+const contractPayableStatuses = (r: FreightContractRow) =>
+  [r.payable?.status, r.saldo_payable?.status].filter((status): status is string => !!status);
+
+function contractStatus(r: FreightContractRow): string {
+  const statuses = contractPayableStatuses(r);
+  if (statuses.length === 0) return "sem_titulo";
+  if (statuses.includes("atrasado")) return "atrasado";
+  if (statuses.includes("parcial")) return "parcial";
+  if (statuses.every((status) => status === "pago")) return "pago";
+  if (statuses.includes("pendente")) return "pendente";
+  return statuses[0];
+}
+
+function canEditContract(r: FreightContractRow): boolean {
+  if (r.tipo_pagamento === "adiantamento_saldo") {
+    return !(lockedPayable(r.payable?.status) && lockedPayable(r.saldo_payable?.status));
+  }
+  return !lockedPayable(r.payable?.status);
+}
+
+function canDeleteContract(r: FreightContractRow): boolean {
+  return !lockedPayable(r.payable?.status) && !lockedPayable(r.saldo_payable?.status);
 }
 
 export default function FreightContracts() {
@@ -103,9 +136,12 @@ export default function FreightContracts() {
           vehicle_id, placa_veiculo, veiculo_modelo,
           municipio_origem, uf_origem, municipio_destino, uf_destino,
           natureza_carga, peso_kg, valor_tonelada, valor_total, observacoes,
-          cte_id, expense_id, establishment_id,
+          tipo_pagamento, valor_adiantamento, valor_saldo, forma_pagamento,
+          saldo_forma_pagamento, data_vencimento_saldo,
+          cte_id, expense_id, saldo_expense_id, establishment_id,
           cte:ctes!freight_contracts_cte_id_fkey(numero, serie, tipo_talao, remetente_nome, recebedor_nome, destinatario_nome),
-          payable:expenses!freight_contracts_expense_id_fkey(status, data_pagamento)
+          payable:expenses!freight_contracts_expense_id_fkey(status, data_pagamento),
+          saldo_payable:expenses!freight_contracts_saldo_expense_id_fkey(status, data_pagamento)
         `)
         .order("data_contrato", { ascending: false })
         .order("numero", { ascending: false })
@@ -140,10 +176,7 @@ export default function FreightContracts() {
   const filtered = useMemo(() => {
     const s = search.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     return rows.filter((r) => {
-      if (statusFilter !== "todos") {
-        const st = r.payable?.status || "sem_titulo";
-        if (statusFilter !== st) return false;
-      }
+      if (statusFilter !== "todos" && statusFilter !== contractStatus(r)) return false;
       if (dateFrom && r.data_contrato < dateFrom) return false;
       if (dateTo && r.data_contrato > dateTo) return false;
       if (!s) return true;
@@ -178,7 +211,7 @@ export default function FreightContracts() {
       trecho: (r) => `${r.cte?.remetente_nome || r.municipio_origem || ""} ${r.cte?.recebedor_nome || r.cte?.destinatario_nome || r.municipio_destino || ""}`,
       placa: (r) => r.placa_veiculo || "",
       valor: (r) => Number(r.valor_total) || 0,
-      status: (r) => r.payable?.status || "sem_titulo",
+      status: (r) => contractStatus(r),
     },
   );
 
@@ -219,6 +252,11 @@ export default function FreightContracts() {
       peso_kg: Number(r.peso_kg) || 0,
       valor_tonelada: Number(r.valor_tonelada) || 0,
       valor_total: Number(r.valor_total) || 0,
+      tipo_pagamento: r.tipo_pagamento,
+      valor_adiantamento: Number(r.valor_adiantamento || 0),
+      valor_saldo: Number(r.valor_saldo || 0),
+      forma_pagamento: r.forma_pagamento,
+      saldo_forma_pagamento: r.saldo_forma_pagamento,
       observacoes: r.observacoes,
       cte_id: (r as any).cte_id ?? null,
       establishment_id: (r as any).establishment_id ?? null,
@@ -236,8 +274,6 @@ export default function FreightContracts() {
   };
 
   const renderPayableStatus = (r: FreightContractRow) => {
-    const st = r.payable?.status;
-    if (!st) return <Badge variant="outline">Sem título</Badge>;
     const map: Record<string, string> = {
       pago: "bg-emerald-500/10 text-emerald-600",
       pendente: "bg-amber-500/10 text-amber-600",
@@ -245,15 +281,28 @@ export default function FreightContracts() {
       parcial: "bg-blue-500/10 text-blue-600",
       cancelado: "bg-muted text-muted-foreground",
     };
-    return <Badge className={map[st] || ""}>{st}</Badge>;
+    const labels: Record<string, string> = {
+      pago: "Pago", pendente: "Pendente", atrasado: "Atrasado", parcial: "Parcial", cancelado: "Cancelado",
+    };
+    const badge = (status?: string | null) => status
+      ? <Badge className={map[status] || ""}>{labels[status] || status}</Badge>
+      : <Badge variant="outline">Sem título</Badge>;
+
+    if (r.tipo_pagamento === "adiantamento_saldo") {
+      return (
+        <div className="space-y-1 text-left">
+          <div className="flex items-center justify-between gap-1"><span className="text-[10px] text-muted-foreground">Adiantamento</span>{badge(r.payable?.status)}</div>
+          <div className="flex items-center justify-between gap-1"><span className="text-[10px] text-muted-foreground">Saldo</span>{badge(r.saldo_payable?.status)}</div>
+        </div>
+      );
+    }
+    return badge(r.payable?.status);
   };
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const selectedRows = sorted.filter((r) => selectedIds.has(r.id));
   const single = selectedRows.length === 1 ? selectedRows[0] : null;
-  const deletable = selectedRows.filter(
-    (r) => r.payable?.status !== "pago" && r.payable?.status !== "parcial"
-  );
+  const deletable = selectedRows.filter(canDeleteContract);
 
   const handleBatchDelete = async () => {
     if (deletable.length === 0) return;
@@ -317,8 +366,8 @@ export default function FreightContracts() {
       cell: (r) => <span className="tabular-nums font-medium">{formatCurrency(r.valor_total)}</span>,
     },
     {
-      key: "status", header: "Status", width: "110px", align: "center",
-      sortValue: (r) => r.payable?.status || "",
+      key: "status", header: "Pagamento", width: "180px", align: "center",
+      sortValue: (r) => contractStatus(r),
       cell: (r) => renderPayableStatus(r),
     },
   ];
@@ -363,7 +412,7 @@ export default function FreightContracts() {
             { key: "new", label: "Novo contrato", icon: Plus, mode: "create", variant: "default", priority: true, onClick: () => setPickerOpen(true) },
             {
               key: "edit", label: "Editar", icon: Pencil, mode: "single",
-              disabled: !single || single.payable?.status === "pago" || single.payable?.status === "parcial",
+              disabled: !single || !canEditContract(single),
               onClick: async () => { if (!single) return; const { data: cteData } = await supabase.from("ctes").select("*").eq("id", single.cte_id).maybeSingle(); if (cteData) setEditing({ contractId: single.id, cte: cteData as any }); },
             },
             { key: "print", label: "Imprimir", icon: Printer, mode: "single+batch", disabled: selectedRows.length === 0, onClick: handlePrintSelected },
@@ -384,7 +433,7 @@ export default function FreightContracts() {
           columns={contractColumns}
           rowId={(r) => r.id}
           selected={selectedIds}
-          rowClassName={(r) => rowToneClass(r.payable?.status === "pago" ? "resolved" : r.payable?.status === "atrasado" ? "overdue" : "pending")}
+          rowClassName={(r) => rowToneClass(contractStatus(r) === "pago" ? "resolved" : contractStatus(r) === "atrasado" ? "overdue" : "pending")}
           onSelectedChange={setSelectedIds}
           loading={loading}
           minWidth={900}

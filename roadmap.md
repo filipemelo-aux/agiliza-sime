@@ -122,3 +122,6 @@
 - [ ] Santander CNAB 240 — aguarda manual do banco para implementar
 - [ ] Homologar remessa teste no Santander — remessa e boleto anexados fornecem código de transmissão e carteira; falta validação pelo banco
 - [x] Ativar Santander 400 da Matriz com os padrões dos arquivos anexados: remessa original reproduzida caractere por caractere, linha digitável do boleto 10582 validada e próximo nosso número definido como 500 por escolha do usuário, sem emitir título real
+
+## Contratos de frete
+- [x] Frete total ou adiantamento + saldo: duas contas a pagar quando houver divisão, PIX preenchido no saldo, proteção de parcelas pagas, impressão e status separados; criação, edição e exclusão reais testadas com R$ 1.000 (700/300), edição para R$ 1.200 (700/500), PDF A4 em uma página e sete testes aprovados; registros temporários removidos

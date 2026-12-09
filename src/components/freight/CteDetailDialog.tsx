@@ -105,15 +105,17 @@ export function CteDetailDialog({ open, onOpenChange, cte: cteProp, onUpdated, o
   const removeLinkedFreightContract = async (cteId: string) => {
     const { data: contracts } = await supabase
       .from("freight_contracts")
-      .select("id, expense_id")
+      .select("id, expense_id, saldo_expense_id")
       .eq("cte_id", cteId);
-    const expenseIds = (contracts || []).map((c: any) => c.expense_id).filter(Boolean);
+    const expenseIds = (contracts || []).flatMap((c: any) => [c.expense_id, c.saldo_expense_id]).filter(Boolean);
     const contractIds = (contracts || []).map((c: any) => c.id);
     if (contractIds.length) {
-      await supabase.from("freight_contracts").delete().in("id", contractIds);
+      const { error } = await supabase.from("freight_contracts").delete().in("id", contractIds);
+      if (error) throw error;
     }
     if (expenseIds.length) {
-      await supabase.from("expenses").delete().in("id", expenseIds).in("status", ["pendente", "atrasado"]);
+      const { error } = await supabase.from("expenses").delete().in("id", expenseIds).in("status", ["pendente", "atrasado"]);
+      if (error) throw error;
     }
     return contractIds.length;
   };
@@ -232,6 +234,11 @@ export function CteDetailDialog({ open, onOpenChange, cte: cteProp, onUpdated, o
       peso_kg: Number(data.peso_kg || 0),
       valor_tonelada: Number(data.valor_tonelada || 0),
       valor_total: Number(data.valor_total || 0),
+      tipo_pagamento: data.tipo_pagamento as "total" | "adiantamento_saldo",
+      valor_adiantamento: Number(data.valor_adiantamento || 0),
+      valor_saldo: Number(data.valor_saldo || 0),
+      forma_pagamento: data.forma_pagamento,
+      saldo_forma_pagamento: data.saldo_forma_pagamento,
       observacoes: data.observacoes,
       cte_id: cte.id,
       establishment_id: (cte as any).establishment_id ?? null,

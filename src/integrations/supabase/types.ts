@@ -3919,6 +3919,7 @@ export type Database = {
           created_by: string | null
           cte_id: string
           data_contrato: string
+          data_vencimento_saldo: string | null
           establishment_id: string | null
           expense_id: string | null
           forma_pagamento: string | null
@@ -3934,10 +3935,15 @@ export type Database = {
           observacoes: string | null
           peso_kg: number
           placa_veiculo: string | null
+          saldo_expense_id: string | null
+          saldo_forma_pagamento: string
           tenant_id: string
+          tipo_pagamento: string
           uf_destino: string | null
           uf_origem: string | null
           updated_at: string
+          valor_adiantamento: number
+          valor_saldo: number
           valor_tonelada: number
           valor_total: number
           vehicle_id: string | null
@@ -3953,6 +3959,7 @@ export type Database = {
           created_by?: string | null
           cte_id: string
           data_contrato?: string
+          data_vencimento_saldo?: string | null
           establishment_id?: string | null
           expense_id?: string | null
           forma_pagamento?: string | null
@@ -3968,10 +3975,15 @@ export type Database = {
           observacoes?: string | null
           peso_kg?: number
           placa_veiculo?: string | null
+          saldo_expense_id?: string | null
+          saldo_forma_pagamento?: string
           tenant_id?: string
+          tipo_pagamento?: string
           uf_destino?: string | null
           uf_origem?: string | null
           updated_at?: string
+          valor_adiantamento?: number
+          valor_saldo?: number
           valor_tonelada?: number
           valor_total?: number
           vehicle_id?: string | null
@@ -3986,6 +3998,7 @@ export type Database = {
           created_by?: string | null
           cte_id?: string
           data_contrato?: string
+          data_vencimento_saldo?: string | null
           establishment_id?: string | null
           expense_id?: string | null
           forma_pagamento?: string | null
@@ -4001,10 +4014,15 @@ export type Database = {
           observacoes?: string | null
           peso_kg?: number
           placa_veiculo?: string | null
+          saldo_expense_id?: string | null
+          saldo_forma_pagamento?: string
           tenant_id?: string
+          tipo_pagamento?: string
           uf_destino?: string | null
           uf_origem?: string | null
           updated_at?: string
+          valor_adiantamento?: number
+          valor_saldo?: number
           valor_tonelada?: number
           valor_total?: number
           vehicle_id?: string | null
@@ -4044,6 +4062,13 @@ export type Database = {
             columns: ["motorista_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "freight_contracts_saldo_expense_id_fkey"
+            columns: ["saldo_expense_id"]
+            isOneToOne: false
+            referencedRelation: "expenses"
             referencedColumns: ["id"]
           },
           {
@@ -6904,6 +6929,39 @@ export type Database = {
         }
         Returns: string
       }
+      create_freight_contract_with_payables: {
+        Args: {
+          _contratado_documento: string
+          _contratado_id: string
+          _contratado_nome: string
+          _contratado_tipo: string
+          _cte_id: string
+          _data_vencimento_saldo: string
+          _establishment_id: string
+          _forma_pagamento: string
+          _motorista_cpf: string
+          _motorista_id: string
+          _motorista_nome: string
+          _municipio_destino: string
+          _municipio_origem: string
+          _natureza_carga: string
+          _numero_cheque: string
+          _observacoes: string
+          _peso_kg: number
+          _placa_veiculo: string
+          _saldo_forma_pagamento: string
+          _tipo_pagamento: string
+          _uf_destino: string
+          _uf_origem: string
+          _user_id: string
+          _valor_adiantamento: number
+          _valor_tonelada: number
+          _valor_total: number
+          _vehicle_id: string
+          _veiculo_modelo: string
+        }
+        Returns: string
+      }
       criar_planos_desconto_acerto: {
         Args: {
           _colaborador_id: string
@@ -7114,6 +7172,38 @@ export type Database = {
           _uf_destino: string
           _uf_origem: string
           _user_id: string
+          _valor_tonelada: number
+          _valor_total: number
+          _vehicle_id: string
+          _veiculo_modelo: string
+        }
+        Returns: string
+      }
+      update_freight_contract_with_payables: {
+        Args: {
+          _contract_id: string
+          _contratado_documento: string
+          _contratado_id: string
+          _contratado_nome: string
+          _contratado_tipo: string
+          _data_vencimento_saldo: string
+          _forma_pagamento: string
+          _motorista_cpf: string
+          _motorista_id: string
+          _motorista_nome: string
+          _municipio_destino: string
+          _municipio_origem: string
+          _natureza_carga: string
+          _numero_cheque: string
+          _observacoes: string
+          _peso_kg: number
+          _placa_veiculo: string
+          _saldo_forma_pagamento: string
+          _tipo_pagamento: string
+          _uf_destino: string
+          _uf_origem: string
+          _user_id: string
+          _valor_adiantamento: number
           _valor_tonelada: number
           _valor_total: number
           _vehicle_id: string

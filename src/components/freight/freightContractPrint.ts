@@ -6,6 +6,7 @@ import { maskCPF, maskCNPJ, maskCEP, maskPhone } from "@/lib/masks";
 import { fiscalProtocolNumber } from "@/lib/fiscalProtocol";
 import { printBrandFooterHtml } from "@/lib/printBrand";
 import { buildPrintHeaderHtml, fetchEstablishmentHeader, fetchMatrizHeader } from "@/lib/printHeader";
+import { FREIGHT_PAYMENT_METHOD_LABELS, roundFreightMoney, type FreightPaymentMode } from "@/lib/freightContractPayment";
 
 export interface ContractPrintInput {
   numero: number;
@@ -31,6 +32,11 @@ export interface ContractPrintInput {
   peso_kg: number;
   valor_tonelada: number;
   valor_total: number;
+  tipo_pagamento?: FreightPaymentMode | null;
+  valor_adiantamento?: number | null;
+  valor_saldo?: number | null;
+  forma_pagamento?: string | null;
+  saldo_forma_pagamento?: string | null;
   observacoes?: string | null;
   cte_id?: string | null;
   establishment_id?: string | null;
@@ -267,6 +273,13 @@ export async function buildFullContractHtml(input: ContractPrintInput): Promise<
   const fmt = (v: number) =>
     Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   const pesoTon = Number(input.peso_kg || 0) / 1000;
+  const splitPayment = input.tipo_pagamento === "adiantamento_saldo";
+  const advanceValue = splitPayment ? roundFreightMoney(Number(input.valor_adiantamento || 0)) : 0;
+  const balanceValue = splitPayment
+    ? roundFreightMoney(Number(input.valor_saldo ?? (Number(input.valor_total || 0) - advanceValue)))
+    : 0;
+  const advanceMethod = FREIGHT_PAYMENT_METHOD_LABELS[input.forma_pagamento || ""] || input.forma_pagamento || "forma acordada";
+  const balanceMethod = FREIGHT_PAYMENT_METHOD_LABELS[input.saldo_forma_pagamento || "pix"] || "PIX";
   // Data do contrato = data de emissão do CT-e (fallback: data_contrato informado, depois hoje)
   const dataBase = cteInfo?.data_emissao || input.data_contrato || null;
   const dataLocal = dataBase
@@ -387,6 +400,7 @@ export async function buildFullContractHtml(input: ContractPrintInput): Promise<
   .composicao { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 2px 5px; font-size: 9pt; break-inside: avoid; }
   .composicao .row { display: flex; justify-content: space-between; border-bottom: 1px dotted #ccc; padding: 0; }
   .composicao .row.total { border-top: 1px solid #333; border-bottom: 1px solid #333; font-weight: bold; padding: 1px 0; margin-top: 1px; }
+  .clausula-saldo { font-size: 7.5pt; line-height: 1.15; padding: 3px 5px; margin: 3px 5px 0; border-left: 3px solid #2B4C7E; background: #f5f7fa; text-align: justify; break-inside: avoid; }
   .aviso { font-size: 7.5pt; padding: 3px 5px; background: #fffbe6; border: 1px solid #f0e68c; margin: 4px 0; text-align: justify; line-height: 1.15; break-inside: avoid; }
   .obs { padding: 3px 5px; font-size: 8pt; line-height: 1.15; min-height: 14px; border: 1px solid #ccc; margin-top: 2px; }
   .sign { margin-top: 20px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; break-inside: avoid; }
@@ -476,8 +490,14 @@ ${motoristaBlock}
   <div>
     <div class="row"><span>(-) Descontos</span><span>${fmt(Math.max(0, (Number(input.peso_kg || 0) / 1000 * Number(input.valor_tonelada || 0)) - Number(input.valor_total || 0)))}</span></div>
     <div class="row total"><span>Líquido a pagar</span><span>${fmt(Number(input.valor_total || 0))}</span></div>
+    ${splitPayment ? `
+    <div class="row"><span>(-) Adiantamento (${advanceMethod})</span><span>${fmt(advanceValue)}</span></div>
+    <div class="row total"><span>(=) Saldo na entrega (${balanceMethod})</span><span>${fmt(balanceValue)}</span></div>
+    ` : ""}
   </div>
 </div>
+
+${splitPayment ? `<div class="clausula-saldo">O adiantamento de <b>${fmt(advanceValue)}</b> será pago via <b>${advanceMethod}</b>. O saldo de <b>${fmt(balanceValue)}</b> será quitado via <b>${balanceMethod}</b> após a efetiva entrega das mercadorias no destino e a apresentação do comprovante de entrega devidamente assinado e sem ressalvas.</div>` : ""}
 
 <h2>Observações / Instruções de Transporte</h2>
 <div class="obs">${(input.observacoes || "-").replace(/\n/g, "<br/>")}</div>
