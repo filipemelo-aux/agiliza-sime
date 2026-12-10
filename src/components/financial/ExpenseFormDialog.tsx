@@ -38,6 +38,7 @@ import { type RateioModo, modoDoRateioSalvo, validarRateioPorModo, somaEstoque, 
 import { EmpresaSelect } from "./EmpresaControls";
 import { DuplicateExpenseDialog } from "./DuplicateExpenseDialog";
 import { findDuplicateExpenses, type DuplicateMatch } from "@/lib/expenseDuplicates";
+import { runSingleFlight } from "@/lib/singleFlight";
 import { type ExpenseComposition, expenseCompositionTotal, sumExpenseItems, compositionFromAccountCode } from "@/lib/expenseComposition";
 
 const CENTRO_CUSTO_OPTIONS = [
@@ -187,6 +188,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
   
   const [numeroMulta, setNumeroMulta] = useState("");
   const [saving, setSaving] = useState(false);
+  const saveLockRef = useRef(false);
   const [showCreateFornecedor, setShowCreateFornecedor] = useState(false);
 
   // NF-e fields
@@ -897,7 +899,17 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
   const parcelasSum = parcelas.reduce((s, p) => s + (Number(p.valor) || 0), 0);
   const parcelasMismatch = useParcelas && parcelas.length > 0 && Math.abs(parcelasSum - (Number(valorTotal) || 0)) > 0.009;
 
-  const handleSave = async (opts?: { keepOpen?: boolean }): Promise<string | undefined> => {
+  const handleSave = async (opts?: { keepOpen?: boolean }): Promise<string | undefined> =>
+    runSingleFlight(saveLockRef, async () => {
+      setSaving(true);
+      try {
+        return await saveExpense(opts);
+      } finally {
+        setSaving(false);
+      }
+    });
+
+  const saveExpense = async (opts?: { keepOpen?: boolean }): Promise<string | undefined> => {
     if (!empresaSelecionada) return void toast.error("Selecione a Empresa / Unidade");
     if (!planoContasId) return void toast.error("Selecione a conta contábil");
     if (!descricao.trim()) return void toast.error("Informe a descrição");
