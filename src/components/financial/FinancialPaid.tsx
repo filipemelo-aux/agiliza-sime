@@ -389,6 +389,7 @@ export function FinancialPaid() {
         empresa_id: first.expenses?.empresa_id || null,
         plano_contas_id: (() => { const ids = Array.from(new Set(payments.map(p => p.expenses?.plano_contas_id).filter(Boolean))); return ids.length === 1 ? ids[0] as string : null; })(),
         lote_id: loteId,
+        group_plans: payments.map((p: any) => ({ id: p.expenses?.plano_contas_id || null, valor: Number(p.valor || 0) })),
         group_count: payments.length,
         group_payment_ids: payments.map(p => p.id),
       };
@@ -475,7 +476,16 @@ export function FinancialPaid() {
   const chartLabelById = useMemo(() => new Map((chartAccounts as ChartAccount[]).map(c => [c.id, `${c.codigo} ${c.nome}`])), [chartAccounts]);
   const planoLabel = useCallback((r: PaidItem) => {
     if (r.plano_contas_id) return chartLabelById.get(r.plano_contas_id) || "—";
-    return r.source === "group" ? "Vários" : "—";
+    const plans = ((r as any).group_plans || []) as { id: string | null; valor: number }[];
+    if (r.source === "group" && plans.length) {
+      const totals = new Map<string, number>();
+      plans.forEach(p => { if (p.id) totals.set(p.id, (totals.get(p.id) || 0) + p.valor); });
+      const ids = Array.from(totals.keys());
+      const salario = ids.find(id => /sal[aá]rio/i.test(chartLabelById.get(id) || ""));
+      const main = salario || ids.sort((a, b) => (totals.get(b) || 0) - (totals.get(a) || 0))[0];
+      if (main) return chartLabelById.get(main) || "—";
+    }
+    return "—";
   }, [chartLabelById]);
 
   const paidColumns: DataGridColumn<PaidItem>[] = useMemo(() => [
