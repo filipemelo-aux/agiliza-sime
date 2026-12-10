@@ -137,7 +137,9 @@ export function PaymentDischargeDialog({
   };
 
 
-  const handleConfirm = async () => {
+  const [shortfallAsk, setShortfallAsk] = useState(false);
+
+  const handleConfirm = async (modo?: "parcial" | "desconto") => {
     if (reservedReembolso) return toast.warning("Reembolso reservado na folha. Efetue o pagamento pelo RH.");
     if (reembolsoNome && isCard) return toast.warning("Reembolso deve ser pago ao colaborador, não lançado como compra no cartão.");
     const valorNum = Number(valor);
@@ -186,9 +188,14 @@ export function PaymentDischargeDialog({
 
 
 
+    // Valor abaixo do saldo: perguntar se é pagamento parcial ou desconto do fornecedor
+    if (!modo && valorNum + 0.005 < saldoRestante) { setShortfallAsk(true); return; }
+    setShortfallAsk(false);
+    const desconto = modo === "desconto" ? Math.round((saldoRestante - valorNum) * 100) / 100 : 0;
+
     // Calculate interest: any amount above the remaining balance is interest
     const juros = Math.max(0, Math.round((valorNum - saldoRestante) * 100) / 100);
-    const valorPrincipal = Math.round((valorNum - juros) * 100) / 100;
+    const valorPrincipal = Math.round((valorNum - juros + desconto) * 100) / 100;
 
     setSaving(true);
     const dataPagISO = dataPagamento;
@@ -201,9 +208,12 @@ export function PaymentDischargeDialog({
       data_pagamento: dataPagISO,
       observacoes: juros > 0
         ? `${observacoes.trim() ? observacoes.trim() + ' | ' : ''}Juros por atraso: R$ ${juros.toFixed(2).replace('.', ',')}`
-        : (observacoes.trim() || null),
+        : desconto > 0
+          ? `${observacoes.trim() ? observacoes.trim() + ' | ' : ''}Desconto do fornecedor: R$ ${desconto.toFixed(2).replace('.', ',')}`
+          : (observacoes.trim() || null),
       created_by: user?.id,
       juros: juros,
+      desconto: desconto,
       installment_id: isInstallmentMode ? installment!.installmentId : null,
     } as any);
     if (payErr) { toast.error(payErr.message); setSaving(false); return; }
@@ -256,6 +266,7 @@ export function PaymentDischargeDialog({
     : "Baixa de Pagamento";
 
   return (
+    <>
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
@@ -351,7 +362,7 @@ export function PaymentDischargeDialog({
             </div>
           )}
 
-          <Button onClick={handleConfirm} className="w-full" disabled={saving}>
+          <Button onClick={() => handleConfirm()} className="w-full" disabled={saving}>
             {saving ? "Salvando..." : "Confirmar Pagamento"}
           </Button>
 
@@ -386,5 +397,19 @@ export function PaymentDischargeDialog({
         </div>
       </DialogContent>
     </Dialog>
+    <Dialog open={shortfallAsk} onOpenChange={setShortfallAsk}>
+      <DialogContent className="max-w-md">
+        <DialogHeader><DialogTitle>Valor menor que o saldo</DialogTitle></DialogHeader>
+        <p className="text-sm text-muted-foreground">
+          O valor informado ({formatCurrency(Number(valor) || 0)}) é menor que o saldo de {formatCurrency(saldoRestante)}.
+          Isso é um pagamento parcial ou o fornecedor concedeu desconto?
+        </p>
+        <div className="grid grid-cols-2 gap-2 pt-2">
+          <Button variant="outline" disabled={saving} onClick={() => handleConfirm("parcial")}>Pagamento parcial</Button>
+          <Button disabled={saving} onClick={() => handleConfirm("desconto")}>Desconto (quitar)</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+    </>
   );
 }
