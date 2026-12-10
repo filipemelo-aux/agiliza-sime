@@ -817,6 +817,9 @@ tfoot{display:table-row-group}
 .totals-labels{padding:4px 6px;font-size:7.5pt;color:#4b5563}
 .totals-labels b{color:#1f2937}
 .grand-total{font-size:9pt;font-weight:800;color:#2B4C7E;background:#e5ebf2;padding:4px 5px;text-align:right;white-space:nowrap}
+.totals-merge{display:flex;justify-content:flex-end;align-items:center;gap:10px}
+.totals-text{flex:1 1 auto;min-width:0;text-align:right}
+.totals-merge .grand-total{flex:0 0 auto;display:inline-block}
 @media print { .no-print{display:none!important} }
 </style></head>
 <body>
@@ -832,8 +835,7 @@ tfoot{display:table-row-group}
     </tr></thead>
     <tbody>${rowsHtml}</tbody>
     <tfoot><tr>
-      <td colspan="6" class="totals-labels">${rows.length} pagamento(s) selecionado(s) · <b>TOTAL PAGO</b></td>
-      <td class="grand-total">${esc(formatCurrency(totalSelecionado))}</td>
+      <td colspan="7" class="totals-labels"><div class="totals-merge"><div class="totals-text">${rows.length} pagamento(s) selecionado(s) · <b>TOTAL PAGO</b></div><span class="grand-total">${esc(formatCurrency(totalSelecionado))}</span></div></td>
     </tr></tfoot>
   </table>
   <div class="foot"><div>SIME TRANSPORTES</div><div>Gerado em ${formatDateBR(new Date().toISOString().slice(0, 10))}</div></div>

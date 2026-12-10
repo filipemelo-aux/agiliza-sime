@@ -355,6 +355,9 @@ tfoot{display:table-row-group}
 .total-item{font-size:7.5pt;color:#4b5563}
 .total-item b{font-size:8pt;color:#1f2937;font-weight:800}
 .grand-total{font-size:9pt;font-weight:800;color:#2B4C7E;background:#e5ebf2;padding:4px 5px;text-align:right;white-space:nowrap}
+.totals-merge{display:flex;justify-content:flex-end;align-items:center;gap:10px}
+.totals-text{flex:1 1 auto;min-width:0;text-align:right}
+.totals-merge .grand-total{flex:0 0 auto;display:inline-block}
 @media print { .no-print{display:none!important} .toolbar{display:none!important} }
 </style></head>
 <body>
@@ -386,15 +389,12 @@ tfoot{display:table-row-group}
     <tbody>${rowsHtml}</tbody>
     <tfoot>
       <tr>
-        <td colspan="7" class="totals-labels">
-          <div class="totals-row">
+        <td colspan="8" class="totals-labels"><div class="totals-merge"><div class="totals-text"><div class="totals-row">
             <span class="total-item">Atrasado: <b>${esc(formatCurrency(totais.atrasado))}</b></span>
             ${hideAberto ? "" : `<span class="total-item">A vencer: <b>${esc(formatCurrency(totais.aberto))}</b></span>`}
             <span class="total-item">Pago: <b>${esc(formatCurrency(totais.pago))}</b></span>
             <span class="total-item"><b>TOTAL</b></span>
-          </div>
-        </td>
-        <td class="grand-total">${esc(formatCurrency(totais.total))}</td>
+          </div></div><span class="grand-total">${esc(formatCurrency(totais.total))}</span></div></td>
       </tr>
     </tfoot>
   </table>
