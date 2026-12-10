@@ -85,7 +85,7 @@ export default function AdminHarvest() {
     const { data } = await supabase
       .from("profiles")
       .select("id, full_name, nome_fantasia, address_city, address_state")
-      .eq("category", "cliente")
+      .or("category.eq.cliente,categories_extra.cs.{cliente}")
       .order("full_name");
     setClients(data || []);
   };

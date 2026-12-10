@@ -155,7 +155,7 @@ export function TransportReports() {
   const [proprietarioSearch, setProprietarioSearch] = useState("");
 
   useEffect(() => {
-    supabase.from("profiles").select("id, user_id, full_name, nome_fantasia, razao_social, category, is_owner").order("full_name").then(({ data }) => setProfiles(data || []));
+    supabase.from("profiles").select("id, user_id, full_name, nome_fantasia, razao_social, category, categories_extra, is_owner").order("full_name").then(({ data }) => setProfiles(data || []));
     supabase.from("vehicles").select("id, plate, brand, model, owner_id").order("plate").then(({ data }) => setVehicles(data || []));
   }, []);
 
@@ -653,7 +653,7 @@ export function TransportReports() {
 
   const clienteList = useMemo(() => {
     const term = clienteSearch.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    const base = profiles.filter((p) => p.category === "cliente");
+    const base = profiles.filter((p: any) => p.category === "cliente" || (p.categories_extra || []).includes("cliente"));
     return term ? base.filter((p) => [p.nome_fantasia, p.razao_social, p.full_name].some((n) => (n || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(term))) : base;
   }, [profiles, clienteSearch]);
 

@@ -196,7 +196,7 @@ export function ManualForecastDialog({ open, onOpenChange, onSaved, appendToLote
       supabase
         .from("profiles")
         .select("id, full_name, razao_social, cnpj, category")
-        .in("category", ["cliente"])
+        .or("category.eq.cliente,categories_extra.cs.{cliente}")
         .order("full_name"),
       supabase
         .from("vehicles")

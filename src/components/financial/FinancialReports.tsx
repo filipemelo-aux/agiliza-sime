@@ -169,7 +169,7 @@ export function FinancialReports({ fixedReportType }: { fixedReportType?: Report
 
   useEffect(() => {
     supabase.from("chart_of_accounts").select("id, codigo, nome, conta_pai_id").eq("ativo", true).order("codigo").then(({ data }) => setChartAccounts(data || []));
-    supabase.from("profiles").select("id, full_name, nome_fantasia, razao_social, category").order("full_name").then(({ data }) => setProfiles(data || []));
+    supabase.from("profiles").select("id, full_name, nome_fantasia, razao_social, category, categories_extra").order("full_name").then(({ data }) => setProfiles(data || []));
   }, []);
 
   // Resolve a plano_contas_id into itself + all descendants (subtree) so that
@@ -1093,7 +1093,7 @@ tr.tot td.val{color:#2B4C7E;font-size:10px}
                 })()}
                 {showCliente && (() => {
                   const term = clienteSearch.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-                  const baseList = profiles.filter((p) => p.category === "cliente");
+                  const baseList = profiles.filter((p: any) => p.category === "cliente" || (p.categories_extra || []).includes("cliente"));
                   const list = term
                     ? baseList.filter((p) => [p.nome_fantasia, p.razao_social, p.full_name].some((n) => (n || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(term)))
                     : baseList;
