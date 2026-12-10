@@ -21,6 +21,9 @@ import { PeriodFilter } from "@/components/PeriodFilter";
 import { GlobalToolbar } from "@/components/ui/global-toolbar";
 import { SummaryCard } from "@/components/SummaryCard";
 import { SearchFilterCard, FilterField } from "@/components/ui/search-filter-card";
+import { fetchAllRows } from "@/lib/fetchAllRows";
+
+const NONE_ID = "00000000-0000-0000-0000-000000000000";
 
 type ReportType =
   | "cte"
@@ -155,8 +158,8 @@ export function TransportReports() {
   const [proprietarioSearch, setProprietarioSearch] = useState("");
 
   useEffect(() => {
-    supabase.from("profiles").select("id, user_id, full_name, nome_fantasia, razao_social, category, categories_extra, is_owner").order("full_name").then(({ data }) => setProfiles(data || []));
-    supabase.from("vehicles").select("id, plate, brand, model, owner_id").order("plate").then(({ data }) => setVehicles(data || []));
+    fetchAllRows<any>((from, to) => supabase.from("profiles").select("id, user_id, full_name, nome_fantasia, razao_social, category, categories_extra, is_owner").order("full_name").range(from, to)).then(({ data }) => setProfiles(data || [])).catch(() => setProfiles([]));
+    fetchAllRows<any>((from, to) => supabase.from("vehicles").select("id, plate, brand, model, owner_id").order("plate").range(from, to)).then(({ data }) => setVehicles(data || [])).catch(() => setVehicles([]));
   }, []);
 
   const ownerName = useCallback((userId?: string | null) => {
@@ -168,6 +171,8 @@ export function TransportReports() {
   const handleTab = (t: string) => {
     setReportType(t as ReportType);
     setFilters(initial());
+    setClienteSearch("");
+    setMotoristaSearch("");
     setRows([]);
   };
 
@@ -209,9 +214,27 @@ export function TransportReports() {
     return m;
   }, [vehicles]);
 
+  const clienteList = useMemo(() => {
+    const base = profiles.filter((p: any) => p.category === "cliente" || (p.categories_extra || []).includes("cliente"));
+    return base;
+  }, [profiles]);
+
+  const motoristaList = useMemo(() => {
+    const base = profiles.filter((p: any) => ["motorista", "colaborador"].includes(p.category) || (p.categories_extra || []).includes("motorista"));
+    return base;
+  }, [profiles]);
+
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
+      const norm = (v: string) => (v || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      const idsFor = (list: any[], term: string) => {
+        const t = norm(term.trim());
+        if (!t) return null;
+        return list.filter((p) => [p.nome_fantasia, p.razao_social, p.full_name].some((n) => norm(n).includes(t))).map((p) => p.id as string);
+      };
+      const clienteIds = idsFor(clienteList, clienteSearch);
+      const motoristaIds = idsFor(motoristaList, motoristaSearch);
       let result: Row[] = [];
       const ownedPlates = filters.proprietarioId !== "todos" ? platesByOwnerId.get(filters.proprietarioId) : null;
       const ownedVehicleIds = filters.proprietarioId !== "todos" ? vehicleIdsByOwnerId.get(filters.proprietarioId) : null;
@@ -220,11 +243,11 @@ export function TransportReports() {
         let q: any = supabase.from("ctes").select("*");
         if (filters.dataInicio) q = q.gte("data_emissao", filters.dataInicio);
         if (filters.dataFim) q = q.lte("data_emissao", filters.dataFim + "T23:59:59");
-        if (filters.clienteId !== "todos") q = q.eq("tomador_id", filters.clienteId);
-        if (filters.motoristaId !== "todos") q = q.eq("motorista_id", filters.motoristaId);
+        if (clienteIds) q = q.in("tomador_id", clienteIds.length ? clienteIds : [NONE_ID]);
+        if (motoristaIds) q = q.in("motorista_id", motoristaIds.length ? motoristaIds : [NONE_ID]);
         if (filters.vehicleId !== "todos") q = q.eq("veiculo_id", filters.vehicleId);
         if (ownedPlates && ownedPlates.size > 0) q = q.in("placa_veiculo", Array.from(ownedPlates));
-        const { data, error } = await q.order("data_emissao", { ascending: true }).limit(2000);
+        const { data, error } = await fetchAllRows<any>((from, to) => q.order("data_emissao", { ascending: true }).range(from, to));
         if (error) throw error;
 
         // Resolver status de recebimento: CT-e → previsão → fatura → conta a receber.
@@ -322,10 +345,10 @@ export function TransportReports() {
         if (filters.dataInicio) q = q.gte("data_emissao", filters.dataInicio);
         if (filters.dataFim) q = q.lte("data_emissao", filters.dataFim + "T23:59:59");
         if (filters.status !== "todos") q = q.eq("status", filters.status);
-        if (filters.motoristaId !== "todos") q = q.eq("motorista_id", filters.motoristaId);
+        if (motoristaIds) q = q.in("motorista_id", motoristaIds.length ? motoristaIds : [NONE_ID]);
         if (filters.vehicleId !== "todos") q = q.eq("veiculo_id", filters.vehicleId);
         if (ownedPlates && ownedPlates.size > 0) q = q.in("placa_veiculo", Array.from(ownedPlates));
-        const { data, error } = await q.order("data_emissao", { ascending: true }).limit(2000);
+        const { data, error } = await fetchAllRows<any>((from, to) => q.order("data_emissao", { ascending: true }).range(from, to));
         if (error) throw error;
         result = (data || []).map((m: any) => {
           const qtdCtes = Array.isArray(m.lista_ctes) ? m.lista_ctes.length : 0;
@@ -352,7 +375,7 @@ export function TransportReports() {
         `);
         if (filters.dataInicio) q = q.gte("data_contrato", filters.dataInicio);
         if (filters.dataFim) q = q.lte("data_contrato", filters.dataFim);
-        if (filters.motoristaId !== "todos") q = q.eq("motorista_id", filters.motoristaId);
+        if (motoristaIds) q = q.in("motorista_id", motoristaIds.length ? motoristaIds : [NONE_ID]);
         if (filters.vehicleId !== "todos") q = q.eq("vehicle_id", filters.vehicleId);
         if (filters.proprietarioId !== "todos") {
           // Contratado é o proprietário do veículo; também aceita match por veículos cadastrados a ele
@@ -363,7 +386,7 @@ export function TransportReports() {
             q = q.eq("contratado_id", filters.proprietarioId);
           }
         }
-        const { data, error } = await q.order("data_contrato", { ascending: true }).limit(2000);
+        const { data, error } = await fetchAllRows<any>((from, to) => q.order("data_contrato", { ascending: true }).range(from, to));
         if (error) throw error;
 
         // Para contas originais que foram agrupadas em outra despesa quitada,
@@ -449,8 +472,8 @@ export function TransportReports() {
         if (filters.dataInicio) q = q.gte("harvest_period_start", filters.dataInicio);
         if (filters.dataFim) q = q.lte("harvest_period_start", filters.dataFim);
         if (filters.status !== "todos") q = q.eq("status", filters.status);
-        if (filters.clienteId !== "todos") q = q.eq("client_id", filters.clienteId);
-        const { data, error } = await q.order("harvest_period_start", { ascending: true }).limit(2000);
+        if (clienteIds) q = q.in("client_id", clienteIds.length ? clienteIds : [NONE_ID]);
+        const { data, error } = await fetchAllRows<any>((from, to) => q.order("harvest_period_start", { ascending: true }).range(from, to));
         if (error) throw error;
         result = (data || []).map((h: any) => ({
           id: h.id,
@@ -472,7 +495,7 @@ export function TransportReports() {
         if (filters.status !== "todos") q = q.eq("status", filters.status);
         if (filters.vehicleId !== "todos") q = q.eq("vehicle_id", filters.vehicleId);
         if (ownedVehicleIds && ownedVehicleIds.size > 0) q = q.in("vehicle_id", Array.from(ownedVehicleIds));
-        const { data, error } = await q.order("applied_at", { ascending: true }).limit(2000);
+        const { data, error } = await fetchAllRows<any>((from, to) => q.order("applied_at", { ascending: true }).range(from, to));
         if (error) throw error;
         result = (data || []).map((a: any) => {
           const f = a.freight || {};
@@ -498,7 +521,7 @@ export function TransportReports() {
         if (filters.status !== "todos") q = q.eq("status", filters.status);
         if (filters.vehicleId !== "todos") q = q.eq("vehicle_id", filters.vehicleId);
         if (ownedVehicleIds && ownedVehicleIds.size > 0) q = q.in("vehicle_id", Array.from(ownedVehicleIds));
-        const { data, error } = await q.order("created_at", { ascending: true }).limit(2000);
+        const { data, error } = await fetchAllRows<any>((from, to) => q.order("created_at", { ascending: true }).range(from, to));
         if (error) throw error;
         result = (data || []).map((o: any) => {
           const placa = o.vehicle_plate || "—";
@@ -521,8 +544,8 @@ export function TransportReports() {
         if (filters.dataInicio) q = q.gte("created_at", filters.dataInicio);
         if (filters.dataFim) q = q.lte("created_at", filters.dataFim + "T23:59:59");
         if (filters.status !== "todos") q = q.eq("status", filters.status);
-        if (filters.clienteId !== "todos") q = q.eq("client_id", filters.clienteId);
-        const { data, error } = await q.order("created_at", { ascending: true }).limit(2000);
+        if (clienteIds) q = q.in("client_id", clienteIds.length ? clienteIds : [NONE_ID]);
+        const { data, error } = await fetchAllRows<any>((from, to) => q.order("created_at", { ascending: true }).range(from, to));
         if (error) throw error;
         result = (data || []).map((c: any) => ({
           id: c.id,
@@ -545,7 +568,7 @@ export function TransportReports() {
         if (filters.status !== "todos") q = q.eq("status", filters.status);
         if (filters.vehicleId !== "todos") q = q.eq("veiculo_id", filters.vehicleId);
         if (ownedVehicleIds && ownedVehicleIds.size > 0) q = q.in("veiculo_id", Array.from(ownedVehicleIds));
-        const { data, error } = await q.order("data_manutencao", { ascending: true }).limit(2000);
+        const { data, error } = await fetchAllRows<any>((from, to) => q.order("data_manutencao", { ascending: true }).range(from, to));
         if (error) throw error;
         result = (data || []).map((m: any) => {
           const v = vehicleMap.get(m.veiculo_id);
@@ -569,10 +592,10 @@ export function TransportReports() {
         if (filters.dataInicio) q = q.gte("data_abastecimento", filters.dataInicio);
         if (filters.dataFim) q = q.lte("data_abastecimento", filters.dataFim);
         if (filters.status !== "todos") q = q.eq("status_faturamento", filters.status);
-        if (filters.motoristaId !== "todos") q = q.eq("motorista_id", filters.motoristaId);
+        if (motoristaIds) q = q.in("motorista_id", motoristaIds.length ? motoristaIds : [NONE_ID]);
         if (filters.vehicleId !== "todos") q = q.eq("veiculo_id", filters.vehicleId);
         if (ownedVehicleIds && ownedVehicleIds.size > 0) q = q.in("veiculo_id", Array.from(ownedVehicleIds));
-        const { data, error } = await q.order("data_abastecimento", { ascending: true }).limit(2000);
+        const { data, error } = await fetchAllRows<any>((from, to) => q.order("data_abastecimento", { ascending: true }).range(from, to));
         if (error) throw error;
         result = (data || []).map((f: any) => {
           const v = vehicleMap.get(f.veiculo_id);
@@ -598,7 +621,14 @@ export function TransportReports() {
     } finally {
       setLoading(false);
     }
-  }, [reportType, filters, profileName, vehicleMap, ownerByPlate, platesByOwnerId, vehicleIdsByOwnerId]);
+  }, [reportType, filters, profileName, vehicleMap, ownerByPlate, platesByOwnerId, vehicleIdsByOwnerId, clienteList, motoristaList, clienteSearch, motoristaSearch]);
+
+  // Atualiza o relatório automaticamente ao mudar período, filtros ou o texto digitado.
+  useEffect(() => {
+    if (!profiles.length) return;
+    const h = setTimeout(() => { fetchData(); }, 350);
+    return () => clearTimeout(h);
+  }, [fetchData, profiles.length]);
 
   const totals = useMemo(() => ({
     total: rows.reduce((s, r) => s + r.valor, 0),
@@ -651,17 +681,6 @@ export function TransportReports() {
     }
   }, [reportType]);
 
-  const clienteList = useMemo(() => {
-    const term = clienteSearch.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    const base = profiles.filter((p: any) => p.category === "cliente" || (p.categories_extra || []).includes("cliente"));
-    return term ? base.filter((p) => [p.nome_fantasia, p.razao_social, p.full_name].some((n) => (n || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(term))) : base;
-  }, [profiles, clienteSearch]);
-
-  const motoristaList = useMemo(() => {
-    const term = motoristaSearch.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    const base = profiles.filter((p) => p.category === "motorista" || p.category === "colaborador");
-    return term ? base.filter((p) => [p.nome_fantasia, p.razao_social, p.full_name].some((n) => (n || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(term))) : base;
-  }, [profiles, motoristaSearch]);
 
   const proprietarioList = useMemo(() => {
     const term = proprietarioSearch.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -918,38 +937,18 @@ tr.tot td.val{color:#2B4C7E;font-size:10px}
                 )}
                 {showCliente && (
                   <FilterField label="Cliente">
-                    <Select value={filters.clienteId} onValueChange={(v) => updateFilter("clienteId", v)}>
-                      <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <div className="sticky top-0 z-10 bg-popover p-1.5 border-b">
-                          <div className="relative">
-                            <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
-                            <Input value={clienteSearch} onChange={(e) => setClienteSearch(e.target.value)} onKeyDown={(e) => e.stopPropagation()} placeholder="Buscar..." className="h-7 text-xs pl-7" />
-                          </div>
-                        </div>
-                        <SelectItem value="todos" className="text-xs">Todos</SelectItem>
-                        {clienteList.slice(0, 100).map((p) => <SelectItem key={p.id} value={p.id} className="text-xs">{p.nome_fantasia || p.razao_social || p.full_name}</SelectItem>)}
-                        {clienteList.length === 0 && <div className="px-2 py-3 text-xs text-muted-foreground text-center">Nenhum encontrado</div>}
-                      </SelectContent>
-                    </Select>
+                    <div className="relative">
+                      <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
+                      <Input value={clienteSearch} onChange={(e) => setClienteSearch(e.target.value)} placeholder="Digite para filtrar..." className="h-8 text-xs pl-7" />
+                    </div>
                   </FilterField>
                 )}
                 {showMotorista && (
                   <FilterField label="Motorista">
-                    <Select value={filters.motoristaId} onValueChange={(v) => updateFilter("motoristaId", v)}>
-                      <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <div className="sticky top-0 z-10 bg-popover p-1.5 border-b">
-                          <div className="relative">
-                            <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
-                            <Input value={motoristaSearch} onChange={(e) => setMotoristaSearch(e.target.value)} onKeyDown={(e) => e.stopPropagation()} placeholder="Buscar..." className="h-7 text-xs pl-7" />
-                          </div>
-                        </div>
-                        <SelectItem value="todos" className="text-xs">Todos</SelectItem>
-                        {motoristaList.slice(0, 100).map((p) => <SelectItem key={p.id} value={p.id} className="text-xs">{p.nome_fantasia || p.razao_social || p.full_name}</SelectItem>)}
-                        {motoristaList.length === 0 && <div className="px-2 py-3 text-xs text-muted-foreground text-center">Nenhum encontrado</div>}
-                      </SelectContent>
-                    </Select>
+                    <div className="relative">
+                      <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
+                      <Input value={motoristaSearch} onChange={(e) => setMotoristaSearch(e.target.value)} placeholder="Digite para filtrar..." className="h-8 text-xs pl-7" />
+                    </div>
                   </FilterField>
                 )}
                 {showVehicle && (
