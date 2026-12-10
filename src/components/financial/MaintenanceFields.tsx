@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { VehicleSelectGroups } from "@/components/fleet/VehicleSelectGroups";
-import { getVehicleLatestKm, describeLatestKm, type LatestKm } from "@/lib/fleet/vehicleLatestKm";
+import { getVehicleLatestKm, getVehicleKmAtDate, describeLatestKm, type LatestKm } from "@/lib/fleet/vehicleLatestKm";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -52,6 +52,8 @@ interface Props {
   hideItems?: boolean;
   serviceItems?: boolean;
   expenseId?: string | null;
+  /** Data de referência (emissão da despesa) para sugerir o KM do mesmo período. */
+  referenceDate?: string | null;
 }
 
 export function MaintenanceFields({
@@ -70,6 +72,7 @@ export function MaintenanceFields({
   hideItems = false,
   serviceItems = false,
   expenseId,
+  referenceDate,
 }: Props) {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [lastKm, setLastKm] = useState<number | null>(null);
@@ -89,18 +92,27 @@ export function MaintenanceFields({
     });
   }, []);
 
+  const suggestedRef = useRef<string | null>(null);
   useEffect(() => {
     if (!veiculoId) { setLastKm(null); setLatestKm(null); return; }
     let cancel = false;
-    getVehicleLatestKm(veiculoId, expenseId).then((k) => {
+    Promise.all([
+      getVehicleLatestKm(veiculoId, expenseId),
+      referenceDate ? getVehicleKmAtDate(veiculoId, referenceDate, expenseId) : Promise.resolve(null),
+    ]).then(([latest, atDate]) => {
       if (cancel) return;
+      const k = atDate || latest;
       setLatestKm(k);
-      setLastKm(k?.origem === "manutencao" ? k.km : null);
-      // Sem KM informado: sugere o odômetro do último abastecimento
-      if (k && !kmAtualRef.current) onKmAtualChange(String(k.km));
+      setLastKm(latest?.origem === "manutencao" ? latest.km : null);
+      // Sugere o KM do abastecimento do mesmo período da emissão; troca a sugestão se a data mudar
+      const cur = kmAtualRef.current;
+      if (k && (!cur || cur === suggestedRef.current)) {
+        suggestedRef.current = String(k.km);
+        onKmAtualChange(String(k.km));
+      }
     });
     return () => { cancel = true; };
-  }, [veiculoId, expenseId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [veiculoId, expenseId, referenceDate]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!kmAtual || lastKm === null) { setKmError(""); return; }

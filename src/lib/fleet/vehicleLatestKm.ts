@@ -32,7 +32,38 @@ export async function getVehicleLatestKm(veiculoId: string, excludeExpenseId?: s
   return pickLatestKm(fuel.data as any, maint.data as any);
 }
 
+type FuelRow = { km_atual: number | string | null; data_abastecimento: string | null };
+
+const dayDiff = (a: string, b: string) => Math.abs(new Date(a.slice(0, 10) + "T12:00:00").getTime() - new Date(b.slice(0, 10) + "T12:00:00").getTime());
+
+/** Abastecimento mais próximo da data de referência; empate favorece o anterior (ou do mesmo dia). */
+export function pickNearestFueling(before: FuelRow | null, after: FuelRow | null, refDate: string): LatestKm | null {
+  const ok = (r: FuelRow | null) => (r && Number(r.km_atual) > 0 && r.data_abastecimento ? r : null);
+  const b = ok(before), a = ok(after);
+  const chosen = b && a ? (dayDiff(a.data_abastecimento!, refDate) < dayDiff(b.data_abastecimento!, refDate) ? a : b) : (b || a);
+  return chosen ? { km: Number(chosen.km_atual), data: chosen.data_abastecimento, origem: "abastecimento" } : null;
+}
+
+/** KM do veículo no período da data informada (ex.: emissão da despesa): abastecimento mais próximo dessa data. */
+export async function getVehicleKmAtDate(veiculoId: string, refDate: string, excludeExpenseId?: string | null): Promise<LatestKm | null> {
+  const day = refDate.slice(0, 10);
+  const base = () => supabase.from("fuelings").select("km_atual, data_abastecimento")
+    .eq("veiculo_id", veiculoId).not("km_atual", "is", null).is("deleted_at", null);
+  const [before, after] = await Promise.all([
+    base().lte("data_abastecimento", `${day}T23:59:59`).order("data_abastecimento", { ascending: false }).order("km_atual", { ascending: false }).limit(1).maybeSingle(),
+    base().gt("data_abastecimento", `${day}T23:59:59`).order("data_abastecimento", { ascending: true }).order("km_atual", { ascending: true }).limit(1).maybeSingle(),
+  ]);
+  const near = pickNearestFueling(before.data as any, after.data as any, day);
+  if (near) return near;
+  const { data: m } = await supabase.from("expenses").select("km_atual, data_emissao")
+    .eq("veiculo_id", veiculoId).not("km_atual", "is", null).is("deleted_at", null)
+    .lte("data_emissao", day)
+    .neq("id", excludeExpenseId || "00000000-0000-0000-0000-000000000000")
+    .order("data_emissao", { ascending: false }).order("km_atual", { ascending: false }).limit(1).maybeSingle();
+  return pickLatestKm(null, m as any);
+}
+
 export function describeLatestKm(k: LatestKm): string {
   const d = k.data ? k.data.slice(0, 10).split("-").reverse().join("/") : "";
-  return `${k.km.toLocaleString("pt-BR")} km — último ${k.origem === "abastecimento" ? "abastecimento" : "registro de manutenção"}${d ? ` (${d})` : ""}`;
+  return `${k.km.toLocaleString("pt-BR")} km — ${k.origem === "abastecimento" ? "abastecimento" : "registro de manutenção"}${d ? ` (${d})` : ""}`;
 }

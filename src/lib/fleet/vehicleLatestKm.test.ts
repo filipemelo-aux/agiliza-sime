@@ -13,3 +13,16 @@ describe("pickLatestKm", () => {
     expect(pickLatestKm(null, null)).toBeNull();
   });
 });
+
+import { pickNearestFueling } from "./vehicleLatestKm";
+describe("pickNearestFueling", () => {
+  it("usa o abastecimento do mesmo dia ou anterior mais próximo", () => {
+    expect(pickNearestFueling({ km_atual: 1000, data_abastecimento: "2026-12-08" }, { km_atual: 1500, data_abastecimento: "2026-12-20" }, "2026-12-10")?.km).toBe(1000);
+  });
+  it("usa o posterior quando está mais perto da data", () => {
+    expect(pickNearestFueling({ km_atual: 1000, data_abastecimento: "2026-11-01" }, { km_atual: 1500, data_abastecimento: "2026-12-11" }, "2026-12-10")?.km).toBe(1500);
+  });
+  it("sem anterior, usa o posterior", () => {
+    expect(pickNearestFueling(null, { km_atual: 900, data_abastecimento: "2026-12-12" }, "2026-12-10")?.km).toBe(900);
+  });
+});

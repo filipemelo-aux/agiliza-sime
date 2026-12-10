@@ -1707,6 +1707,22 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
             </div>
           )}
 
+          {/* ── Valor, Emissão, Vencimento ── */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <Label className="text-xs">{composition === "misto" ? "Valor das peças (R$)" : composition === "servico" ? "Valor do serviço (R$)" : "Valor (R$)"} *{autoSumActive && <span className="ml-1 text-[10px] text-muted-foreground font-normal">(soma dos itens)</span>}</Label>
+              <Input value={valorTotal ? maskCurrency(String(Math.round(parseFloat(valorTotal) * 100))) : ""} onChange={e => setValorTotal(unmaskCurrency(e.target.value))} placeholder="0,00" className="h-9" readOnly={autoSumActive} disabled={autoSumActive} title={autoSumActive ? "Calculado automaticamente pela soma dos itens acima" : undefined} />
+            </div>
+            <div>
+              <Label className="text-xs">Emissão</Label>
+              <Input type="date" value={dataEmissao} onChange={e => setDataEmissao(e.target.value)} className="h-9" />
+            </div>
+            <div>
+              <Label className="text-xs">Vencimento</Label>
+              <Input type="date" value={dataVencimento} onChange={e => setDataVencimento(e.target.value)} className="h-9" />
+            </div>
+          </div>
+
           {/* ── Manutenção ── */}
           {isMaintenanceType && (
             <div className="space-y-4 p-3 rounded-lg border border-primary/20 bg-primary/5">
@@ -1731,6 +1747,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
                 hideItems={composition === "misto"}
                 serviceItems
                 expenseId={expense?.id || autoSavedId}
+                referenceDate={dataEmissao}
                 hasNfse={false}
               />
               {!rateioAtivo ? (
@@ -2077,22 +2094,6 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
             <strong>Total do atendimento: {formatCurrency(combinedTotal)}</strong>
           </div>}
           {/* ═══ 3. Financeiro e total ═══ */}
-          {/* ── Valor, Emissão, Vencimento ── */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <Label className="text-xs">{composition === "misto" ? "Valor das peças (R$)" : composition === "servico" ? "Valor do serviço (R$)" : "Valor (R$)"} *{autoSumActive && <span className="ml-1 text-[10px] text-muted-foreground font-normal">(soma dos itens)</span>}</Label>
-              <Input value={valorTotal ? maskCurrency(String(Math.round(parseFloat(valorTotal) * 100))) : ""} onChange={e => setValorTotal(unmaskCurrency(e.target.value))} placeholder="0,00" className="h-9" readOnly={autoSumActive} disabled={autoSumActive} title={autoSumActive ? "Calculado automaticamente pela soma dos itens acima" : undefined} />
-            </div>
-            <div>
-              <Label className="text-xs">Emissão</Label>
-              <Input type="date" value={dataEmissao} onChange={e => setDataEmissao(e.target.value)} className="h-9" />
-            </div>
-            <div>
-              <Label className="text-xs">Vencimento</Label>
-              <Input type="date" value={dataVencimento} onChange={e => setDataVencimento(e.target.value)} className="h-9" />
-            </div>
-          </div>
-
           {/* ── Parcelas / Duplicatas ── */}
           <div className={`rounded-lg border p-3 transition-colors ${useParcelas ? "border-primary/50 bg-primary/5" : "border-border"}`}>
             <div className="flex items-center justify-between">
