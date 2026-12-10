@@ -51,6 +51,7 @@ export function BatchPaymentDialog({ open, onOpenChange, items, onSaved, consoli
   const [creating, setCreating] = useState(false);
   // Per-item amount edits, keyed by item.id (string of cents)
   const [valores, setValores] = useState<Record<string, string>>({});
+  const [modos, setModos] = useState<Record<string, "parcial" | "desconto">>({});
   const [totalAgrupado, setTotalAgrupado] = useState<string>("");
   // Metadata of source expenses (for "Criar Conta a Pagar" flow)
   const [expensesMeta, setExpensesMeta] = useState<Record<string, any>>({});
@@ -145,6 +146,8 @@ export function BatchPaymentDialog({ open, onOpenChange, items, onSaved, consoli
       }
     }
 
+    const pendenteEscolha = !consolidated && items.some(it => { const v = getValor(it.id, it.valor); return v > 0 && v + 0.005 < it.valor && !modos[it.id]; });
+    if (pendenteEscolha) return toast.warning("Informe, nas contas com valor menor, se é pagamento parcial ou desconto do fornecedor");
     setSaving(true);
     const todayISO = dataPagamento;
     const insertedIds: string[] = [];
@@ -161,10 +164,14 @@ export function BatchPaymentDialog({ open, onOpenChange, items, onSaved, consoli
         if (consolidated && valorPago <= 0.004) continue;
         const saldoItem = item.valor; // valor original do item (parcela ou saldo da despesa)
         const juros = Math.max(0, Math.round((valorPago - saldoItem) * 100) / 100);
+        const desconto = !consolidated && modos[item.id] === "desconto" && valorPago + 0.005 < saldoItem
+          ? Math.round((saldoItem - valorPago) * 100) / 100 : 0;
         const obsBase = observacoes.trim();
         const obsFinal = juros > 0
           ? `${obsBase ? obsBase + ' | ' : ''}Juros por atraso: R$ ${juros.toFixed(2).replace('.', ',')}`
-          : (obsBase || null);
+          : desconto > 0
+            ? `${obsBase ? obsBase + ' | ' : ''}Desconto do fornecedor: R$ ${desconto.toFixed(2).replace('.', ',')}`
+            : (obsBase || null);
 
         // Insert payment record
         const { data: payRow, error: payErr } = await supabase.from("expense_payments" as any).insert({
@@ -175,6 +182,7 @@ export function BatchPaymentDialog({ open, onOpenChange, items, onSaved, consoli
           observacoes: obsFinal,
           created_by: user?.id,
           juros,
+          desconto,
           lote_id: loteId,
           skip_cashflow: consolidated,
           installment_id: item.tipo === "installment" ? (item.installmentId ?? null) : null,
@@ -187,7 +195,7 @@ export function BatchPaymentDialog({ open, onOpenChange, items, onSaved, consoli
 
         if (item.tipo === "installment" && item.installmentId) {
           // Marca parcela como paga somente se cobriu o valor da parcela (com tolerância)
-          if (valorPago + 0.005 >= saldoItem) {
+          if (valorPago + desconto + 0.005 >= saldoItem) {
             const { data: upd, error: e } = await supabase
               .from("expense_installments")
               .update({ status: "pago" } as any)
@@ -398,11 +406,18 @@ export function BatchPaymentDialog({ open, onOpenChange, items, onSaved, consoli
                       const unmasked = unmaskCurrency(txt);
                       const next = unmasked === "" ? "" : (isNeg ? `-${unmasked}` : unmasked);
                       setValores(v => ({ ...v, [item.id]: next }));
+                      setModos(m => { const n = { ...m }; delete n[item.id]; return n; });
                     }}
                   />}
-                  {!consolidated && Math.abs(diff) > 0.005 && (
+                  {!consolidated && diff < -0.005 && valorPago > 0 && (
+                    <div className="flex gap-1">
+                      <Button type="button" size="sm" className="h-7 px-2 text-[10px]" variant={modos[item.id] === "parcial" ? "default" : "outline"} onClick={() => setModos(m => ({ ...m, [item.id]: "parcial" }))}>Parcial</Button>
+                      <Button type="button" size="sm" className="h-7 px-2 text-[10px]" variant={modos[item.id] === "desconto" ? "default" : "outline"} onClick={() => setModos(m => ({ ...m, [item.id]: "desconto" }))}>Desconto</Button>
+                    </div>
+                  )}
+                  {!consolidated && diff > 0.005 && (
                     <span className={`text-[10px] font-bold whitespace-nowrap ${diff > 0 ? "text-yellow-600" : "text-orange-600"}`}>
-                      {diff > 0 ? `+${formatCurrency(diff)} juros` : `${formatCurrency(diff)} parcial`}
+                      {`+${formatCurrency(diff)} juros`}
                     </span>
                   )}
                 </div>

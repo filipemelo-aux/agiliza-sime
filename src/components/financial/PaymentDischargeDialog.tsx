@@ -137,9 +137,11 @@ export function PaymentDischargeDialog({
   };
 
 
-  const [shortfallAsk, setShortfallAsk] = useState(false);
+  const [modoMenor, setModoMenor] = useState<"" | "parcial" | "desconto">("");
+  const valorMenor = !isCard && Number(valor) > 0 && Number(valor) + 0.005 < saldoRestante;
 
-  const handleConfirm = async (modo?: "parcial" | "desconto") => {
+  const handleConfirm = async () => {
+    const modo = valorMenor ? modoMenor : undefined;
     if (reservedReembolso) return toast.warning("Reembolso reservado na folha. Efetue o pagamento pelo RH.");
     if (reembolsoNome && isCard) return toast.warning("Reembolso deve ser pago ao colaborador, não lançado como compra no cartão.");
     const valorNum = Number(valor);
@@ -189,8 +191,7 @@ export function PaymentDischargeDialog({
 
 
     // Valor abaixo do saldo: perguntar se é pagamento parcial ou desconto do fornecedor
-    if (!modo && valorNum + 0.005 < saldoRestante) { setShortfallAsk(true); return; }
-    setShortfallAsk(false);
+    if (valorMenor && !modo) return toast.warning("Informe se é pagamento parcial ou desconto do fornecedor");
     const desconto = modo === "desconto" ? Math.round((saldoRestante - valorNum) * 100) / 100 : 0;
 
     // Calculate interest: any amount above the remaining balance is interest
@@ -303,7 +304,7 @@ export function PaymentDischargeDialog({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <Label>Valor (R$)</Label>
-              <Input value={valor ? maskCurrency(String(Math.round(parseFloat(valor) * 100))) : ""} onChange={e => setValor(unmaskCurrency(e.target.value))} />
+              <Input value={valor ? maskCurrency(String(Math.round(parseFloat(valor) * 100))) : ""} onChange={e => { setValor(unmaskCurrency(e.target.value)); setModoMenor(""); }} />
             </div>
             <div>
               <Label>Data do Pagamento</Label>
@@ -318,6 +319,17 @@ export function PaymentDischargeDialog({
                 </SelectContent>
               </Select>
             </div>
+          {valorMenor && (
+            <div className="rounded-md border border-warning/50 bg-warning/10 p-3 space-y-2">
+              <p className="text-xs">
+                Valor {formatCurrency(saldoRestante - Number(valor))} menor que o saldo de {formatCurrency(saldoRestante)}. É pagamento parcial ou o fornecedor deu desconto?
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <Button type="button" size="sm" variant={modoMenor === "parcial" ? "default" : "outline"} onClick={() => setModoMenor("parcial")}>Pagamento parcial</Button>
+                <Button type="button" size="sm" variant={modoMenor === "desconto" ? "default" : "outline"} onClick={() => setModoMenor("desconto")}>Desconto (quitar)</Button>
+              </div>
+            </div>
+          )}
           </div>
 
           {isCard && (
@@ -362,7 +374,7 @@ export function PaymentDischargeDialog({
             </div>
           )}
 
-          <Button onClick={() => handleConfirm()} className="w-full" disabled={saving}>
+          <Button onClick={() => handleConfirm()} className="w-full" disabled={saving || (valorMenor && !modoMenor)}>
             {saving ? "Salvando..." : "Confirmar Pagamento"}
           </Button>
 
@@ -394,19 +406,6 @@ export function PaymentDischargeDialog({
               </div>
             </div>
           )}
-        </div>
-      </DialogContent>
-    </Dialog>
-    <Dialog open={shortfallAsk} onOpenChange={setShortfallAsk}>
-      <DialogContent className="max-w-md">
-        <DialogHeader><DialogTitle>Valor menor que o saldo</DialogTitle></DialogHeader>
-        <p className="text-sm text-muted-foreground">
-          O valor informado ({formatCurrency(Number(valor) || 0)}) é menor que o saldo de {formatCurrency(saldoRestante)}.
-          Isso é um pagamento parcial ou o fornecedor concedeu desconto?
-        </p>
-        <div className="grid grid-cols-2 gap-2 pt-2">
-          <Button variant="outline" disabled={saving} onClick={() => handleConfirm("parcial")}>Pagamento parcial</Button>
-          <Button disabled={saving} onClick={() => handleConfirm("desconto")}>Desconto (quitar)</Button>
         </div>
       </DialogContent>
     </Dialog>
