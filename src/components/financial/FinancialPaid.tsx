@@ -1,6 +1,8 @@
 import { useMemoryState, hasMemoryState } from "@/hooks/useMemoryState";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { PageTitle } from "@/components/PageTitle";
+import { printHeaderMarker } from "@/lib/printHeader";
+import { downloadHtmlAsPdf, titleFromHtml } from "@/lib/pdfDownload";
 import { ProcessingOverlay } from "@/components/ui/processing-overlay";
 import { rowToneClass, StatusLegend } from "@/components/ui/status-row";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, CheckCircle2, TrendingUp, DollarSign, CalendarIcon, X, Undo2, Eye, Pencil, ListTree } from "lucide-react";
+import { Search, CheckCircle2, TrendingUp, DollarSign, CalendarIcon, X, Undo2, Eye, Pencil, ListTree, Printer } from "lucide-react";
 import { formatCurrency } from "@/lib/masks";
 import { fetchGroupedExpenseIds, printGroupedExpenseDetails } from "@/lib/printGroupedExpense";
 import { limitDisplayText } from "@/lib/displayText";
@@ -753,6 +755,84 @@ export function FinancialPaid() {
     setReversing(false);
   };
 
+  const handlePrintSelected = async () => {
+    if (selectedItems.length === 0) return;
+
+    const rows = [...selectedItems].sort((a, b) =>
+      String(a.paid_at || "").localeCompare(String(b.paid_at || "")) ||
+      String(a.due_date || "").localeCompare(String(b.due_date || "")),
+    );
+    const esc = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    }[char]!));
+    const periodo = periodoInicio || periodoFim
+      ? `${periodoInicio ? formatDateBR(periodoInicio) : "início"} a ${periodoFim ? formatDateBR(periodoFim) : "atual"}`
+      : "Todos os períodos";
+    const totalSelecionado = rows.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+
+    const rowsHtml = rows.map((row) => {
+      const favorecido = row.reembolso_nome || row.creditor_name || "Sem favorecido";
+      const descricao = row.documento_fiscal_numero
+        ? `NF ${row.documento_fiscal_numero} — ${row.description}`
+        : row.description;
+      return `<tr>
+        <td class="nowrap">${esc(formatDateBR(row.paid_at))}</td>
+        <td>${esc(favorecido)}</td>
+        <td>${esc(descricao)}</td>
+        <td>${esc(planoLabel(row))}</td>
+        <td class="nowrap">${esc(row.due_date ? formatDateBR(row.due_date) : "—")}</td>
+        <td>${esc(row.forma_pagamento ? (FORMA_PAGAMENTO_MAP[row.forma_pagamento] || row.forma_pagamento) : "—")}</td>
+        <td class="r paid">${esc(formatCurrency(Number(row.amount || 0)))}</td>
+      </tr>`;
+    }).join("");
+
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Relação de Contas Pagas</title>
+<style>
+*{box-sizing:border-box}
+@page { margin: 10mm 8mm; size: A4 portrait; }
+html,body{margin:0;padding:0;background:#fff;font-family:Arial,'Segoe UI',system-ui,sans-serif;color:#1f2937;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.wrap{padding:4px;background:#fff;width:100%;max-width:100%}
+table{width:100%;border-collapse:collapse;font-size:7pt;background:#fff;border:1px solid #d0d7de;table-layout:fixed}
+thead th{background:#eef2f6;color:#374151;font-weight:700;text-transform:uppercase;font-size:6.5pt;letter-spacing:.2px;padding:3px;border:1px solid #d0d7de;text-align:left;word-wrap:break-word;overflow-wrap:anywhere}
+tbody td{padding:2px 3px;border:1px solid #e5e7eb;font-size:7pt;line-height:1.15;word-wrap:break-word;overflow-wrap:anywhere;vertical-align:top}
+tbody tr:nth-child(even) td{background:#fafbfc}
+.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;overflow-wrap:normal}
+.nowrap{white-space:nowrap;overflow-wrap:normal;font-size:6.5pt}
+.paid{color:#16794c;font-weight:700}
+tfoot td{background:#eef2f6;border-top:1.5px solid #2B4C7E}
+tr{page-break-inside:avoid}
+thead{display:table-header-group}
+tfoot{display:table-row-group}
+.foot{margin-top:4px;display:flex;justify-content:space-between;font-size:7pt;color:#6b7280}
+.totals-labels{padding:4px 6px;font-size:7.5pt;color:#4b5563}
+.totals-labels b{color:#1f2937}
+.grand-total{font-size:9pt;font-weight:800;color:#2B4C7E;background:#e5ebf2;padding:4px 5px;text-align:right;white-space:nowrap}
+@media print { .no-print{display:none!important} }
+</style></head>
+<body>
+<div class="wrap">
+  ${printHeaderMarker({ title: "RELAÇÃO DE CONTAS PAGAS", subtitle: `Período de pagamento: ${periodo} · ${rows.length} registro(s)` })}
+  <table>
+    <colgroup>
+      <col style="width:10%" /><col style="width:19%" /><col style="width:25%" />
+      <col style="width:16%" /><col style="width:10%" /><col style="width:10%" /><col style="width:10%" />
+    </colgroup>
+    <thead><tr>
+      <th>Data Pgto</th><th>Favorecido</th><th>Descrição</th><th>Plano de Contas</th><th>Vencimento</th><th>Forma</th><th class="r">Valor Pago</th>
+    </tr></thead>
+    <tbody>${rowsHtml}</tbody>
+    <tfoot><tr>
+      <td colspan="6" class="totals-labels">${rows.length} pagamento(s) selecionado(s) · <b>TOTAL PAGO</b></td>
+      <td class="grand-total">${esc(formatCurrency(totalSelecionado))}</td>
+    </tr></tfoot>
+  </table>
+  <div class="foot"><div>SIME TRANSPORTES</div><div>Gerado em ${formatDateBR(new Date().toISOString().slice(0, 10))}</div></div>
+</div>
+</body></html>`;
+
+    await downloadHtmlAsPdf(html, titleFromHtml(html, "Contas Pagas"));
+  };
+
   const reverseGroup = async (item: PaidItem) => {
     if (!item.lote_id) return;
     // Fetch all payments in lote with their expense_id
@@ -936,6 +1016,14 @@ export function FinancialPaid() {
             mode: "single",
             disabled: !selectedItems[0]?.expense_id,
             onClick: () => { const it = selectedItems[0]; if (it) openEdit(it); },
+          },
+          {
+            key: "print",
+            label: "Imprimir relação dos selecionados",
+            icon: Printer,
+            mode: "single+batch",
+            className: "border-border text-muted-foreground hover:bg-muted",
+            onClick: handlePrintSelected,
           },
           {
             key: "reverse",
