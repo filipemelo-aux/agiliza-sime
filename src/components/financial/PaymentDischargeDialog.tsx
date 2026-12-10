@@ -328,6 +328,9 @@ export function PaymentDischargeDialog({
                 <Button type="button" size="sm" variant={modoMenor === "parcial" ? "default" : "outline"} onClick={() => setModoMenor("parcial")}>Pagamento parcial</Button>
                 <Button type="button" size="sm" variant={modoMenor === "desconto" ? "default" : "outline"} onClick={() => setModoMenor("desconto")}>Desconto (quitar)</Button>
               </div>
+              {modoMenor === "parcial" && (
+                <p className="text-xs font-semibold text-orange-600">Ficará em aberto: {formatCurrency(saldoRestante - Number(valor))}</p>
+              )}
             </div>
           )}
           </div>

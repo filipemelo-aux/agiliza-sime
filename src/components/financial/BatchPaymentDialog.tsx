@@ -415,6 +415,9 @@ export function BatchPaymentDialog({ open, onOpenChange, items, onSaved, consoli
                       <Button type="button" size="sm" className="h-7 px-2 text-[10px]" variant={modos[item.id] === "desconto" ? "default" : "outline"} onClick={() => setModos(m => ({ ...m, [item.id]: "desconto" }))}>Desconto</Button>
                     </div>
                   )}
+                  {!consolidated && diff < -0.005 && modos[item.id] === "parcial" && (
+                    <span className="text-[10px] font-bold whitespace-nowrap text-orange-600">{formatCurrency(-diff)} em aberto</span>
+                  )}
                   {!consolidated && diff > 0.005 && (
                     <span className={`text-[10px] font-bold whitespace-nowrap ${diff > 0 ? "text-yellow-600" : "text-orange-600"}`}>
                       {`+${formatCurrency(diff)} juros`}
