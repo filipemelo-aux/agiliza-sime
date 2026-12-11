@@ -19,6 +19,7 @@ import { Loader2, FileSignature, Printer, Building2, Truck, User, Coins } from "
 import { maskCurrency, unmaskCurrency, maskName, formatCurrency } from "@/lib/masks";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CheckIssueDialog } from "@/components/financial/CheckIssueDialog";
+import { freightChequeBeneficiaries } from "@/lib/freightChequeBeneficiary";
 import { PersonSearchInput } from "./PersonSearchInput";
 import { CteDescontoFields, emptyDesconto, calcDescontoTotal, type DescontoState } from "./CteDescontoFields";
 import type { Cte } from "@/pages/FreightCte";
@@ -1004,6 +1005,11 @@ export function FreightContractDialog({ open, onOpenChange, cte, onSaved, contra
           vinculoTipo: "contrato_frete",
           valor: isSplitPayment ? valorAdiantamento : valorTotal,
           nominal: form.motorista_nome?.trim() || form.contratado_nome?.trim() || "",
+          favorecidoId: form.motorista_nome?.trim() ? form.motorista_id : form.contratado_id,
+          beneficiaryOptions: freightChequeBeneficiaries(
+            { id: form.contratado_id, name: form.contratado_nome, document: form.contratado_documento },
+            { id: form.motorista_id, name: form.motorista_nome, document: form.motorista_cpf },
+          ),
           data: new Date().toISOString().slice(0, 10),
           historico: `Contrato de frete${savedContract ? ` Nº ${savedContract.numero}` : ""}${form.placa_veiculo ? ` - ${form.placa_veiculo}` : ""}`,
           numeroCheque: form.numero_cheque || null,

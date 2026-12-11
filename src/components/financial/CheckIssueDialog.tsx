@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,7 @@ import { valorPorExtenso } from "@/lib/valorExtenso";
 import { buildCheckPdf, downloadPdfBytes } from "@/lib/checkPdf";
 import { CheckPdfPreview } from "@/components/financial/CheckPdfPreview";
 import { AlertTriangle, Download, X } from "lucide-react";
+import type { ChequeBeneficiary } from "@/lib/freightChequeBeneficiary";
 
 
 export interface CheckIssueData {
@@ -25,6 +26,7 @@ export interface CheckIssueData {
   vinculoTipo?: "conta_pagar" | "contrato_frete" | "movimentacao" | "avulso";
   planoContasId?: string | null;
   favorecidoId?: string | null;
+  beneficiaryOptions?: ChequeBeneficiary[];
   valor: number;
   nominal: string;
   data?: string | null;
@@ -58,6 +60,12 @@ export function CheckIssueDialog({ open, onOpenChange, data, onSaved }: Props) {
   const [dataVencimento, setDataVencimento] = useState(data.data || getLocalDateISO());
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
   const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
+  const [beneficiaryRole, setBeneficiaryRole] = useState("motorista");
+  const beneficiaryTouched = useRef(false);
+  const beneficiary = data.beneficiaryOptions?.find((option) => option.role === beneficiaryRole)
+    || data.beneficiaryOptions?.[0];
+  const nominal = beneficiary?.name ?? data.nominal;
+  const favorecidoId = beneficiary ? beneficiary.id : data.favorecidoId;
 
   useEffect(() => {
     if (!open) return;
@@ -67,6 +75,20 @@ export function CheckIssueDialog({ open, onOpenChange, data, onSaved }: Props) {
     setDataVencimento(data.data || getLocalDateISO());
     setPdfBlobUrl(null);
     setPdfBytes(null);
+    setBeneficiaryRole(data.beneficiaryOptions?.[0]?.role || "motorista");
+    beneficiaryTouched.current = false;
+    let active = true;
+    if (data.freightContractId && data.beneficiaryOptions?.length) {
+      (async () => {
+        const { data: existing } = await (supabase.from("cheques" as any) as any)
+          .select("favorecido_id, favorecido_nome")
+          .eq("freight_contract_id", data.freightContractId)
+          .order("created_at", { ascending: false }).limit(1).maybeSingle();
+        const option = data.beneficiaryOptions.find((item) => existing?.favorecido_id
+          ? item.id === existing.favorecido_id : item.name === existing?.favorecido_nome);
+        if (active && option && !beneficiaryTouched.current) setBeneficiaryRole(option.role);
+      })();
+    }
     (async () => {
       const { data: rows } = await supabase
         .from("check_layouts")
@@ -77,6 +99,7 @@ export function CheckIssueDialog({ open, onOpenChange, data, onSaved }: Props) {
       setLayouts(list);
       if (list.length && !layoutId) setLayoutId(list[0].id);
     })();
+    return () => { active = false; };
   }, [open]);
 
   useEffect(() => {
@@ -97,7 +120,7 @@ export function CheckIssueDialog({ open, onOpenChange, data, onSaved }: Props) {
       const bytes = await buildCheckPdf({
         layout,
         valor: data.valor,
-        nominal: data.nominal,
+        nominal,
         historico: data.historico,
         cidade,
         dataISO: dataCheque,
@@ -141,8 +164,8 @@ export function CheckIssueDialog({ open, onOpenChange, data, onSaved }: Props) {
         empresa_id: data.empresaId || null,
         numero_cheque: numeroCheque.trim() || null,
         valor: Number(data.valor) || 0,
-        favorecido_nome: data.nominal?.trim() || "",
-        favorecido_id: data.favorecidoId || null,
+        favorecido_nome: nominal?.trim() || "",
+        favorecido_id: favorecidoId || null,
         data_emissao: dataCheque,
         data_vencimento: predatado ? dataVencimento : null,
         predatado,
@@ -246,12 +269,31 @@ export function CheckIssueDialog({ open, onOpenChange, data, onSaved }: Props) {
           <>
             <div className="space-y-4">
               <div className="rounded-md border border-border bg-muted/30 p-3 space-y-1">
-                <p className="text-sm font-medium">{data.nominal || "—"}</p>
+                <p className="text-sm font-medium">{nominal || "—"}</p>
                 <p className="text-sm text-muted-foreground">
                   Valor: <strong className="text-foreground">{formatCurrency(data.valor)}</strong>
                 </p>
                 <p className="text-xs text-muted-foreground italic">*** {extenso} ***</p>
               </div>
+
+              {data.beneficiaryOptions?.length > 1 && (
+                <div className="space-y-1">
+                  <Label htmlFor="cheque-beneficiary" className="text-xs">Cheque nominal a</Label>
+                  <Select value={beneficiary?.role} onValueChange={(role) => {
+                    beneficiaryTouched.current = true;
+                    setBeneficiaryRole(role);
+                  }}>
+                    <SelectTrigger id="cheque-beneficiary" className="h-9"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {data.beneficiaryOptions.map((option) => (
+                        <SelectItem key={option.role} value={option.role}>
+                          {option.role === "proprietario" ? "Proprietário" : "Motorista"} — {option.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-4">
                 <div>

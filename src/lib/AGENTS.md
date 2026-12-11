@@ -1,1 +1,2 @@
 - Accounting package statement: fresh Open Finance query per competence, saved as OFX (ofxExport.ts).
+- Freight cheque beneficiary options use registry IDs/documents to deduplicate owner and driver; the selected profile and name must match in the PDF and cheque record without changing the contract payee.
