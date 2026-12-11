@@ -155,14 +155,17 @@ export function CrlvDialog({ open, onOpenChange, vehicle }: {
       {!showStored && result && <p className="text-xs text-success">CRLV{result.year ? ` ${result.year}` : ""} disponível · {Math.ceil(result.blob.size / 1024)} KB</p>}
       <input ref={fileRef} type="file" accept="application/pdf,.pdf" className="hidden" aria-label="Arquivo do CRLV"
         onChange={(e) => { void attachCrlv(e.target.files?.[0]); }} />
-      <DialogFooter className="gap-2 sm:justify-between">
-        <Button variant="outline" className="px-3" disabled={uploading || loading} onClick={() => fileRef.current?.click()}><Paperclip className="h-4 w-4" />Anexar CRLV</Button>
-        {PORTALS[uf] && <Button asChild variant="outline" className="px-3"><a href={PORTALS[uf]} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" />Detran</a></Button>}
-        {showStored ? <div className="flex flex-1 gap-2">
-          <Button variant="outline" className="flex-1" onClick={() => setRefetch(true)}><FileSearch className="h-4 w-4" />Obter novamente</Button>
-          <Button className="flex-1" onClick={() => { void downloadStored(); }}><Download className="h-4 w-4" />Baixar CRLV</Button>
-        </div> : result ? <Button className="flex-1 sm:flex-none" onClick={() => { void downloadCrlv(result.blob, result.filename).catch(() => toast.error("Não foi possível baixar o CRLV.")); }}><Download className="h-4 w-4" />Baixar CRLV</Button>
-          : <Button className="flex-1" onClick={requestCrlv} disabled={loading || !info?.renavam || ![11, 14].includes(info?.document.length ?? 0) || !PORTALS[uf] || paNeedsCnpj}><FileSearch className="h-4 w-4" />Obter CRLV</Button>}
+      <DialogFooter className="flex-col gap-2 sm:flex-col">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" className="px-3" disabled={uploading || loading} onClick={() => fileRef.current?.click()}><Paperclip className="h-4 w-4" />Anexar CRLV</Button>
+          {PORTALS[uf] && <Button asChild variant="outline" size="sm" className="px-3"><a href={PORTALS[uf]} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" />Detran</a></Button>}
+          {showStored && <Button variant="outline" size="sm" className="px-3" onClick={() => setRefetch(true)}><FileSearch className="h-4 w-4" />Obter novamente</Button>}
+        </div>
+        <div className="flex items-center justify-end gap-2">
+          {showStored ? <Button className="w-full sm:w-auto" onClick={() => { void downloadStored(); }}><Download className="h-4 w-4" />Baixar CRLV</Button>
+            : result ? <Button className="w-full sm:w-auto" onClick={() => { void downloadCrlv(result.blob, result.filename).catch(() => toast.error("Não foi possível baixar o CRLV.")); }}><Download className="h-4 w-4" />Baixar CRLV</Button>
+              : <Button className="w-full sm:w-auto" onClick={requestCrlv} disabled={loading || !info?.renavam || ![11, 14].includes(info?.document.length ?? 0) || !PORTALS[uf] || paNeedsCnpj}><FileSearch className="h-4 w-4" />Obter CRLV</Button>}
+        </div>
       </DialogFooter>
       <ProcessingOverlay open={loading || uploading} label={uploading ? "Anexando CRLV..." : `Obtendo CRLV no Detran-${uf}...`} />
     </DialogContent>
