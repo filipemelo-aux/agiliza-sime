@@ -16,6 +16,7 @@ const PORTALS: Record<string, string> = {
   MA: "https://portal.detrannet.detran.ma.gov.br/Veiculo/Veiculos.cshtml",
   TO: "https://www.to.gov.br/detran/veiculos",
 };
+const UFS = "AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO".split(" ");
 
 export function CrlvDialog({ open, onOpenChange, vehicle }: {
   open: boolean; onOpenChange: (open: boolean) => void;
@@ -32,7 +33,7 @@ export function CrlvDialog({ open, onOpenChange, vehicle }: {
 
   useEffect(() => {
     setError(null); setResult(null); setPrice(null); setInfo(null); setStored(null); setRefetch(false);
-    setUf(vehicle?.uf && PORTALS[vehicle.uf] ? vehicle.uf : "");
+    setUf("");
     if (!open || !vehicle) return;
     let active = true;
     void (async () => {
@@ -50,19 +51,19 @@ export function CrlvDialog({ open, onOpenChange, vehicle }: {
           const legacy = owners?.filter((p) => p.user_id === data.owner_id) ?? [];
           const owner = canonical ?? (legacy.length === 1 ? legacy[0] : undefined);
           document = String(owner?.cnpj ?? "").replace(/\D/g, "");
-          state = String(owner?.address_state ?? "").toUpperCase();
+          state = String(owner?.address_state ?? "").trim().toUpperCase();
         }
         const { data: saved } = await supabase.from("vehicle_crlv_files")
           .select("storage_path, filename, ano_licenciamento, obtained_at").eq("vehicle_id", vehicle.id).maybeSingle();
         if (!active) return;
         setStored(saved ?? null);
         setInfo({ renavam: String(data.renavam ?? ""), document });
-        if (!vehicle.uf && PORTALS[state]) setUf(state);
+        setUf(UFS.includes(state) ? state : "");
         if (![11, 14].includes(document.length)) setError("Confira o CPF/CNPJ no cadastro do proprietário do veículo.");
       } catch (e) { if (active) setError(e instanceof Error ? e.message : "Não foi possível ler o cadastro do veículo."); }
     })();
     return () => { active = false; };
-  }, [open, vehicle?.id, vehicle?.uf]);
+  }, [open, vehicle?.id]);
 
   const requestCrlv = async () => {
     if (!vehicle || loading || !PORTALS[uf] || !info) return;
@@ -102,16 +103,18 @@ export function CrlvDialog({ open, onOpenChange, vehicle }: {
     <DialogContent className="max-w-lg">
       <DialogHeader><DialogTitle>CRLV — {vehicle?.plate}</DialogTitle></DialogHeader>
       <div className="grid grid-cols-2 gap-x-3 gap-y-3 text-xs sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.45fr)]">
-        <div className="space-y-1"><Label htmlFor="crlv-uf" className="text-xs">UF do veículo</Label>
+        <div className="space-y-1"><Label htmlFor="crlv-uf" className="text-xs">UF do proprietário</Label>
           <Select value={uf} onValueChange={(value) => { setUf(value); setResult(null); }} disabled={loading || !!result}>
             <SelectTrigger id="crlv-uf" className="h-8 text-xs"><SelectValue placeholder="Selecionar" /></SelectTrigger>
-            <SelectContent><SelectItem value="MA">Maranhão</SelectItem><SelectItem value="TO">Tocantins</SelectItem></SelectContent>
+            <SelectContent>{UFS.map((state) => <SelectItem key={state} value={state}>{state}</SelectItem>)}</SelectContent>
           </Select></div>
         <div className="space-y-1"><Label htmlFor="crlv-renavam" className="text-xs">RENAVAM</Label>
           <Input id="crlv-renavam" readOnly value={info?.renavam ?? ""} className="h-8 text-xs font-mono" /></div>
         <div className="col-span-2 space-y-1 sm:col-span-1"><Label htmlFor="crlv-owner" className="text-xs">CPF/CNPJ do proprietário</Label>
           <Input id="crlv-owner" readOnly value={maskDocument(info?.document ?? "")} className="h-8 text-xs" /></div>
       </div>
+      {info && !uf && <p className="text-xs text-muted-foreground">Informe a UF no cadastro do proprietário ou selecione o estado para continuar.</p>}
+      {uf && !PORTALS[uf] && <p role="status" className="text-xs text-muted-foreground">Estado identificado: {uf}. A obtenção do CRLV pelo sistema está disponível somente para MA e TO no serviço atual.</p>}
       {error && <p role="alert" className="text-xs text-destructive break-words">{error}</p>}
       {price !== null && <p className="text-xs text-muted-foreground">Custo da consulta: {formatCurrency(price)}</p>}
       {showStored && <div className="rounded-md border border-success/40 bg-success/10 p-3 leading-relaxed text-xs">
