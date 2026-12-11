@@ -6,7 +6,7 @@ import { canRequestCrlv, crlvRequestFields, endpointCrlv, ownerDocument, safeMes
 const GATEWAY = "https://connector-gateway.lovable.dev/udc_infosimples";
 const Body = z.object({
   vehicle_id: z.string().uuid(),
-  uf: z.enum(["MA", "TO"]),
+  uf: z.enum(["MA", "TO", "PA"]),
 }).strict();
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { ...corsHeaders, "Content-Type": "application/json", "Cache-Control": "no-store" },
@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
     let input: unknown;
     try { input = JSON.parse(raw); } catch { return json({ error: "Solicitação inválida." }, 400); }
     const parsed = Body.safeParse(crlvRequestFields(input));
-    if (!parsed.success) return json({ error: "Selecione MA ou TO para consultar o CRLV." }, 400);
+    if (!parsed.success) return json({ error: "Selecione MA, TO ou PA para consultar o CRLV." }, 400);
     const p = parsed.data;
     // All vehicle/profile reads run under caller RLS, never using the service role.
     const { data: vehicle, error: vehicleError } = await sb.from("vehicles")
@@ -51,8 +51,9 @@ Deno.serve(async (req) => {
     if (ownerError) return json({ error: "Não foi possível ler o proprietário do veículo." }, 400);
     const document = ownerDocument(vehicle.owner_id, owners ?? []);
     if (!document) return json({ error: "Confira o CPF/CNPJ no cadastro do proprietário do veículo." }, 400);
+    if (p.uf === "PA" && document.length !== 14) return json({ error: "O Detran-PA só emite o CRLV pelo sistema para proprietário com CNPJ. Use Anexar CRLV." }, 400);
     const endpoint = endpointCrlv(p.uf);
-    if (!endpoint) return json({ error: "CRLV integrado somente para Maranhão e Tocantins." }, 400);
+    if (!endpoint) return json({ error: "CRLV integrado somente para Maranhão, Tocantins e Pará." }, 400);
     const lovableKey = Deno.env.get("LOVABLE_API_KEY"), connectionKey = Deno.env.get("UDC_INFOSIMPLES_API_KEY");
     if (!lovableKey || !connectionKey) return json({ error: "Conexão InfoSimples indisponível." }, 503);
     protectedValues.push(lovableKey, connectionKey);

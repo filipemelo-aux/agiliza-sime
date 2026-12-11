@@ -20,7 +20,7 @@ export function canRequestCrlv(roles: boolean[]): boolean {
 }
 
 export function endpointCrlv(uf: string): string | null {
-  return uf === "MA" ? "detran/ma/crlv" : uf === "TO" ? "detran/to/crlv" : null;
+  return uf === "MA" ? "detran/ma/crlv" : uf === "TO" ? "detran/to/crlv" : uf === "PA" ? "detran/pa/crlv" : null;
 }
 
 /** Ignore campos de versões antigas da tela antes da validação estrita da solicitação. */
