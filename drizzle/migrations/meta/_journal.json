@@ -526,6 +526,13 @@
       "when": 1797011460850,
       "tag": "0074_preserve_freight_cheque_beneficiary",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1797249472839,
+      "tag": "0075_cte_cancelado_remove_previsao",
+      "breakpoints": true
     }
   ]
 }
