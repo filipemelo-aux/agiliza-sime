@@ -2,6 +2,51 @@ import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
+function appAssetUrl(rawUrl: string): string | null {
+  try {
+    const url = new URL(rawUrl, window.location.origin);
+    if (url.origin !== window.location.origin) return null;
+    const isAppAsset = url.pathname.startsWith("/src/")
+      || url.pathname.startsWith("/@")
+      || url.pathname.startsWith("/assets/")
+      || /\.(?:m?js|css)$/.test(url.pathname);
+    if (!isAppAsset) return null;
+    // O timestamp do HMR não pode ficar preso ao módulo que será usado após a recarga.
+    url.searchParams.delete("t");
+    url.hash = "";
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
+async function primeAppAssets(html: string) {
+  const parsed = new DOMParser().parseFromString(html, "text/html");
+  const declaredAssets = Array.from(
+    parsed.querySelectorAll("script[src], link[rel='modulepreload'][href], link[rel='stylesheet'][href]"),
+  ).map((element) => element.getAttribute("src") || element.getAttribute("href") || "");
+  const loadedAssets = performance.getEntriesByType("resource").map((entry) => entry.name);
+  const urls = Array.from(new Set(
+    [...declaredAssets, ...loadedAssets]
+      .map(appAssetUrl)
+      .filter((url): url is string => !!url),
+  ));
+
+  // cache: "reload" equivale ao Ctrl+Shift+R para cada módulo, inclusive os lazy-loaded.
+  // Consumir o corpo é necessário: só aguardar os headers não garante atualizar o cache HTTP.
+  const queue = [...urls];
+  const workers = Array.from({ length: Math.min(8, queue.length) }, async () => {
+    while (queue.length) {
+      const url = queue.shift()!;
+      try {
+        const response = await fetch(url, { cache: "reload", credentials: "same-origin" });
+        if (response.ok) await response.arrayBuffer();
+      } catch { /* a navegação abaixo ainda tenta recuperar o módulo */ }
+    }
+  });
+  await Promise.all(workers);
+}
+
 /** Recarrega o sistema limpando caches, cookies e armazenamento local (mantém a sessão de login). */
 export function HardRefreshButton() {
   const [busy, setBusy] = useState(false);
@@ -43,10 +88,8 @@ export function HardRefreshButton() {
         const data = await res.json();
         if (data?.version) localStorage.setItem("app_version", data.version);
       }
-      const html = await (await fetch(`/?t=${Date.now()}`, { cache: "reload" })).text();
-      await fetch("/", { cache: "reload" });
-      const assets = Array.from(html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)).map((m) => m[1]);
-      await Promise.all(assets.map((a) => fetch(a, { cache: "reload" }).catch(() => null)));
+      const html = await (await fetch(`/?_hard_refresh=${Date.now()}`, { cache: "reload" })).text();
+      await primeAppAssets(html);
     } catch { /* segue para o recarregamento */ }
     const url = new URL(window.location.href);
     url.searchParams.set("_v", Date.now().toString());
