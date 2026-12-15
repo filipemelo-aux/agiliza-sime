@@ -491,17 +491,17 @@ export function FinancialPaid() {
   const paidColumns: DataGridColumn<PaidItem>[] = useMemo(() => [
     {
       key: "paid_at",
-      header: "Data Pgto",
-      width: "86px",
+      header: "Data de Pagamento",
+      width: "124px",
       sortValue: (r) => r.paid_at || "",
       cell: (r) => <span className="whitespace-nowrap">{formatDateBR(r.paid_at)}</span>,
     },
     {
-      key: "created_at",
-      header: "Data de Registro",
-      width: "128px",
-      sortValue: (r) => r.created_at || "",
-      cell: (r) => <span className="whitespace-nowrap">{r.created_at ? formatDateBR(String(r.created_at).slice(0, 10)) : "—"}</span>,
+      key: "due_date",
+      header: "Vencimento",
+      width: "96px",
+      sortValue: (r) => r.due_date || "",
+      cell: (r) => (r.due_date ? formatDateBR(r.due_date) : "—"),
     },
     {
       key: "empresa",
@@ -545,11 +545,11 @@ export function FinancialPaid() {
       cell: (r) => { const l = planoLabel(r); return <span className="truncate block" title={l}>{l}</span>; },
     },
     {
-      key: "due_date",
-      header: "Vencimento",
-      width: "96px",
-      sortValue: (r) => r.due_date || "",
-      cell: (r) => (r.due_date ? formatDateBR(r.due_date) : "—"),
+      key: "created_at",
+      header: "Data de Registro",
+      width: "128px",
+      sortValue: (r) => r.created_at || "",
+      cell: (r) => <span className="whitespace-nowrap">{r.created_at ? formatDateBR(String(r.created_at).slice(0, 10)) : "—"}</span>,
     },
     {
       key: "forma",
@@ -831,7 +831,7 @@ tfoot{display:table-row-group}
       <col style="width:16%" /><col style="width:10%" /><col style="width:10%" /><col style="width:10%" />
     </colgroup>
     <thead><tr>
-      <th>Data Pgto</th><th>Favorecido</th><th>Descrição</th><th>Plano de Contas</th><th>Vencimento</th><th>Forma</th><th class="r">Valor Pago</th>
+      <th>Data de Pagamento</th><th>Favorecido</th><th>Descrição</th><th>Plano de Contas</th><th>Vencimento</th><th>Forma</th><th class="r">Valor Pago</th>
     </tr></thead>
     <tbody>${rowsHtml}</tbody>
     <tfoot><tr>
