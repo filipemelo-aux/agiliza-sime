@@ -5,17 +5,18 @@ import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/lib/notice";
 import { formatCurrency } from "@/lib/masks";
-import { acharMarca, fipeAnos, fipeMarcas, fipeModelos, fipePreco, parseValorFipe, type FipeItem, type FipePreco } from "@/lib/fleet/fipe";
+import { acharMarca, fipeAnos, fipeMarcas, fipeModelos, fipePreco, fipeTipoPorVeiculo, parseValorFipe, type FipeItem, type FipePreco } from "@/lib/fleet/fipe";
 
 interface Props {
   open: boolean;
   onOpenChange: (o: boolean) => void;
-  vehicle: { id: string; plate: string; brand: string; model: string; fipe_marca_id?: string | null; fipe_modelo_id?: string | null; fipe_ano_id?: string | null } | null;
+  vehicle: { id: string; plate: string; brand: string; model: string; unit_category?: string | null; vehicle_type?: string | null; fipe_marca_id?: string | null; fipe_modelo_id?: string | null; fipe_ano_id?: string | null } | null;
   onSaved: () => void;
 }
 const sel = "h-8 w-full rounded-md border border-input bg-background px-2 text-xs";
 
 export function FipeDialog({ open, onOpenChange, vehicle, onSaved }: Props) {
+  const tipo = fipeTipoPorVeiculo(vehicle);
   const [marcas, setMarcas] = useState<FipeItem[]>([]);
   const [modelos, setModelos] = useState<FipeItem[]>([]);
   const [anos, setAnos] = useState<FipeItem[]>([]);
@@ -29,31 +30,31 @@ export function FipeDialog({ open, onOpenChange, vehicle, onSaved }: Props) {
     if (!open || !vehicle) return;
     setPreco(null); setMarca(""); setModelo(""); setModelos([]); setAnos([]); setManual("");
     setFiltro(vehicle.fipe_modelo_id ? "" : (vehicle.model || "").split(" ")[0] || "");
-    fipeMarcas("caminhoes").then((ms) => {
+    fipeMarcas(tipo).then((ms) => {
       setMarcas(ms);
       setMarca(vehicle.fipe_marca_id || acharMarca(ms, vehicle.brand)?.codigo || "");
     }).catch((e) => toast.error("FIPE: " + e.message));
-  }, [open, vehicle]);
+  }, [open, vehicle, tipo]);
 
   useEffect(() => {
     setModelos([]); setModelo(""); setAnos([]); setPreco(null);
     if (!marca) return;
-    fipeModelos("caminhoes", marca).then((ms) => { setModelos(ms); if (vehicle?.fipe_marca_id === marca && vehicle.fipe_modelo_id) setModelo(vehicle.fipe_modelo_id); })
+    fipeModelos(tipo, marca).then((ms) => { setModelos(ms); if (vehicle?.fipe_marca_id === marca && vehicle.fipe_modelo_id) setModelo(vehicle.fipe_modelo_id); })
       .catch((e) => toast.error("FIPE: " + e.message));
-  }, [marca]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [marca, tipo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     setAnos([]); setAno(""); setPreco(null);
     if (!marca || !modelo) return;
-    fipeAnos("caminhoes", marca, modelo).then((as) => { setAnos(as); if (vehicle?.fipe_modelo_id === modelo && vehicle.fipe_ano_id) setAno(vehicle.fipe_ano_id); })
+    fipeAnos(tipo, marca, modelo).then((as) => { setAnos(as); if (vehicle?.fipe_modelo_id === modelo && vehicle.fipe_ano_id) setAno(vehicle.fipe_ano_id); })
       .catch((e) => toast.error("FIPE: " + e.message));
-  }, [modelo]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [modelo, marca, tipo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     setPreco(null);
     if (!marca || !modelo || !ano) return;
-    fipePreco("caminhoes", marca, modelo, ano).then(setPreco).catch((e) => toast.error("FIPE: " + e.message));
-  }, [ano]); // eslint-disable-line react-hooks/exhaustive-deps
+    fipePreco(tipo, marca, modelo, ano).then(setPreco).catch((e) => toast.error("FIPE: " + e.message));
+  }, [ano, marca, modelo, tipo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const modelosFiltrados = useMemo(() => {
     const q = filtro.trim().toUpperCase();

@@ -1,6 +1,14 @@
+import { unitCategory } from "@/lib/vehicleUnits";
+
 // Tabela FIPE via API pública Parallelum (gratuita, sem chave). Caminhões e utilitários.
 const BASE = "https://parallelum.com.br/fipe/api/v1";
 export type FipeTipo = "caminhoes" | "carros";
+
+/** Utilitários e carros de passeio usam a tabela de carros, onde constam marcas como Honda. */
+export function fipeTipoPorVeiculo(vehicle: { unit_category?: string | null; vehicle_type?: string | null } | null): FipeTipo {
+  return ["utilitario", "passeio"].includes(unitCategory(vehicle || {})) ? "carros" : "caminhoes";
+}
+
 export interface FipeItem { codigo: string; nome: string }
 export interface FipePreco { Valor: string; Marca: string; Modelo: string; AnoModelo: number; CodigoFipe: string; MesReferencia: string }
 
