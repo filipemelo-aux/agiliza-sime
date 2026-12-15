@@ -8,3 +8,12 @@ export function receivableBalance(invoice: { valor_total: number; valor_recebido
 export function totalReceivableBalance(invoices: Array<{ valor_total: number; valor_recebido_total?: number }>): number {
   return invoices.reduce((sum, invoice) => sum + Math.round(receivableBalance(invoice) * 100), 0) / 100;
 }
+
+/** Selection totals original invoice values, independently of their remaining balance. */
+export function receivableSelection(invoices: Array<{ valor_total: number; status: string }>) {
+  const received = invoices.filter((invoice) => invoice.status === "paga").length;
+  return {
+    total: invoices.reduce((sum, invoice) => sum + Math.round(Number(invoice.valor_total) * 100), 0) / 100,
+    mixed: received > 0 && received < invoices.length,
+  };
+}

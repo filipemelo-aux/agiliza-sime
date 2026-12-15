@@ -5,7 +5,7 @@ import { PageTitle } from "@/components/PageTitle";
 import { downloadHtmlAsPdf, titleFromHtml, resolvePrintableHtml } from "@/lib/pdfDownload";
 import { buildHtmlPdf } from "@/lib/htmlToPdf";
 import { rowToneClass, StatusLegend } from "@/components/ui/status-row";
-import { GlobalToolbar } from "@/components/ui/global-toolbar";
+import { GlobalToolbar, type ToolbarAction } from "@/components/ui/global-toolbar";
 import { EmpresaFilter, EmpresaUf } from "./EmpresaControls";
 import { DataGrid, DataGridColumn } from "@/components/ui/data-grid";
 import { supabase } from "@/integrations/supabase/client";
@@ -34,7 +34,7 @@ import { FaturaEmailDialog } from "./FaturaEmailDialog";
 import { buildBoletosFaturaPdf } from "@/lib/boleto/boletoPdf";
 import { getLocalDateISO } from "@/lib/date";
 import { formatCurrency, maskCNPJ, maskCurrency, unmaskCurrency } from "@/lib/masks";
-import { receivableBalance, totalReceivableBalance } from "@/lib/receivableBalance";
+import { receivableBalance, totalReceivableBalance, receivableSelection } from "@/lib/receivableBalance";
 import { limitDisplayText } from "@/lib/displayText";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { formatDateBR } from "@/lib/date";
@@ -1744,6 +1744,7 @@ ${hasRecebimentos ? `
   };
 
   const selectedFaturas = faturas.filter((f) => selectedFaturaIds.has(f.id));
+  const selection = receivableSelection(selectedFaturas);
   const bulkDeletable = selectedFaturas.filter((f) => f.status !== "paga");
   const bulkReversible = selectedFaturas.filter((f) => isPaid(f));
 
@@ -2066,7 +2067,7 @@ ${hasRecebimentos ? `
       />
       <ProcessingOverlay open={prefillBusy} label="Montando a fatura com as previsões selecionadas..." />
       <GlobalToolbar
-        actions={[
+        actions={([
           { key: "new", label: "Nova Fatura", icon: Plus, mode: "create", variant: "default", onClick: openNewInvoice },
           {
             key: "detail", label: "Detalhes", icon: Eye, mode: "single",
@@ -2107,12 +2108,12 @@ ${hasRecebimentos ? `
             disabled: bulkBusy || bulkDeletable.length === 0,
             onClick: handleBulkDelete,
           },
-        ]}
+        ] satisfies ToolbarAction[]).map((action) => ({ ...action, disabled: selection.mixed || action.disabled }))}
         selectedCount={selectedFaturaIds.size}
       >
         {selectedFaturaIds.size > 0 && (
           <span className="text-[11px] font-mono text-primary">
-            {formatCurrency(totalReceivableBalance(selectedFaturas))}
+            {formatCurrency(selection.total)}
           </span>
         )}
       </GlobalToolbar>
