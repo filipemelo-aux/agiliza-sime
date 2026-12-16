@@ -97,8 +97,26 @@ export async function updateComissao(
   if (error) throw error;
 }
 
-export async function deleteComissao(id: string): Promise<void> {
-  const { error } = await (supabase.from("comissoes" as any) as any).delete().eq("id", id);
+export async function deleteComissao(comissao: Pick<Comissao, "id" | "origem">): Promise<void> {
+  if (comissao.origem === "cte") {
+    const { data: links, error: linkError } = await (supabase.from("acerto_movimentos" as any) as any)
+      .select("colaborador_id, periodo_inicio")
+      .eq("origem_tipo", "comissao")
+      .eq("origem_id", comissao.id)
+      .limit(1);
+    if (linkError) throw linkError;
+    const link = links?.[0];
+    if (link) {
+      const { error } = await (supabase.rpc as any)("remover_comissao_viagem_acerto", {
+        _colaborador_id: link.colaborador_id,
+        _periodo_inicio: link.periodo_inicio,
+        _comissao_id: comissao.id,
+      });
+      if (error) throw error;
+      return;
+    }
+  }
+  const { error } = await (supabase.from("comissoes" as any) as any).delete().eq("id", comissao.id);
   if (error) throw error;
 }
 

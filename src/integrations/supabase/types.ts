@@ -7109,6 +7109,14 @@ export type Database = {
         }
         Returns: Json
       }
+      remover_comissao_viagem_acerto: {
+        Args: {
+          _colaborador_id: string
+          _comissao_id: string
+          _periodo_inicio: string
+        }
+        Returns: undefined
+      }
       remover_plano_desconto_acerto: {
         Args: {
           _colaborador_id: string

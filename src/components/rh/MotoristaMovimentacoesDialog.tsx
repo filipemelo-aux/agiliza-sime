@@ -120,7 +120,7 @@ export function MotoristaMovimentacoesDialog({ colaborador, adiantExpenses, peri
       id: `c-${c.id}`, origemId: c.id, origemTipo: "comissao" as const,
       natureza: "comissao" as const, data: c.data_referencia,
       descricao: c.observacoes || "Comissão de viagem", entrada: Number(c.valor_calculado),
-      saida: 0, removivel: true,
+      saida: 0, removivel: true, origemComissao: c.origem,
     })));
     toast.success("Comissões adicionadas à movimentação");
     fecharLancar();
@@ -138,7 +138,14 @@ export function MotoristaMovimentacoesDialog({ colaborador, adiantExpenses, peri
   const excluir = async () => {
     if (!sel.length || bloqueado || !colaborador) return;
     // sel já exclui a linha sintética do salário base
-    const ok = await confirm({ title: "Remover da movimentação", description: `Remover ${sel.length === 1 ? "este lançamento" : `${sel.length} lançamentos`} do acerto do período? O lançamento original (Contas a Pagar, comissão ou desconto) não é apagado e volta a ficar disponível.`, confirmLabel: "Remover" } as any);
+    const temViagem = sel.some((m) => m.origemTipo === "comissao" && m.origemComissao === "cte");
+    const ok = await confirm({
+      title: "Remover da movimentação",
+      description: `Remover ${sel.length === 1 ? "este lançamento" : `${sel.length} lançamentos`} do acerto do período? ${temViagem
+        ? "A viagem volta às comissões elegíveis e o percentual deverá ser informado novamente. O CT-e é preservado."
+        : "O lançamento original não é apagado e volta a ficar disponível."}`,
+      confirmLabel: "Remover",
+    } as any);
     if (!ok) return;
     try {
       await removerDoAcerto(colaborador.id, periodo, sel);

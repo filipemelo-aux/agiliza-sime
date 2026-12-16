@@ -533,6 +533,13 @@
       "when": 1797249472839,
       "tag": "0075_cte_cancelado_remove_previsao",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1797428927085,
+      "tag": "0076_reset_removed_trip_commission",
+      "breakpoints": true
     }
   ]
 }

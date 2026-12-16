@@ -114,6 +114,8 @@
 - [x] Diálogo do CRLV: UF/RENAVAM/CPF-CNPJ em uma linha alinhada, rodapé com botões distribuídos e aviso do documento salvo dizendo que será feita nova consulta, sujeita à disponibilidade dos sistemas (sem citar cobrança); larguras conferidas na tela (177/175 px) e 12 testes aprovados.
 - [x] Vales e adiantamentos somente quitados no acerto e na geração da folha: consulta, cálculo, inclusão direta e parcelamento protegidos; caso Geziel de 27/10 (R$ 60) coberto em testes, bloqueio de despesa em aberto e aceite de vale pago validados no banco sem alterar registros.
 
+- [x] Comissões de viagem removidas do acerto voltam às elegíveis sem o percentual anterior, com remoção atômica do vínculo/cálculo e nova escolha de percentual; histórico alinhado, colheitas e acertos gerados preservados. Cinco testes direcionados e validação real com 10% → 5% aprovados; fluxo pela janela conferido com registros temporários removidos.
+
 ## Contas bancárias e boletos
 - [x] Base: contas bancárias, layout por configuração, travas de numeração
 - [x] Tela Bancos → Contas Bancárias com aba Cobrança (layout escolhido pelo usuário dentre os liberados)

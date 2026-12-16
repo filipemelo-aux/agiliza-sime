@@ -114,7 +114,7 @@ export function HistoricoComissoesTab({ colaboradores }: HistoricoComissoesTabPr
     if (!ok) return;
     setRemovendo(c.id);
     try {
-      await deleteComissao(c.id);
+      await deleteComissao(c);
       toast.success("Comissão removida");
       setComissoes((prev) => prev.filter((x) => x.id !== c.id));
     } catch (err: any) {

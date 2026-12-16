@@ -16,7 +16,7 @@ import { fetchReembolsosPendentesNoPeriodo, fetchValesAtePeriodo, valeQuitado, t
 import { rhSettings } from "./rhSettings";
 import { buildPeriodoMensal, buildPeriodoQuinzenal, computePayrollRowsFromPeriodo, periodoToMesReferencia } from "./rhViewModel";
 import { criarFolhaEmAberto, buscarFolhaComItens, excluirItemFolhaEmAberto, reabrirFolhaConfirmada } from "./folhasPagamentoService";
-import type { ColaboradorRH, Comissao, DescontoFolha, Expense } from "./index";
+import type { ColaboradorRH, Comissao, ComissaoOrigem, DescontoFolha, Expense } from "./index";
 
 /** "salario" só existe como linha sintética de exibição (acerto administrativo); nunca é gravada em acerto_movimentos. */
 export type MovNatureza = "comissao" | "reembolso" | "vale" | "desconto" | "salario";
@@ -31,6 +31,8 @@ export interface MovMotorista {
   removivel: boolean;
   origemId: string;
   origemTipo: "comissao" | "expense" | "desconto";
+  /** Origem da comissão: viagens reiniciam o cálculo; colheitas apenas perdem o vínculo. */
+  origemComissao?: ComissaoOrigem;
   parcelasTotal?: number;
 }
 export interface PeriodoAcerto { inicio: string; fim: string; month: string }
@@ -65,6 +67,7 @@ function toMovs(f: Fontes): MovMotorista[] {
       id: `c-${c.id}`, origemId: c.id, natureza: "comissao" as MovNatureza, data: c.data_referencia,
       descricao: `${c.origem === "cte" ? "Viagem (CT-e)" : "Colheita"}${c.percentual != null ? ` · ${String(c.percentual).replace(".", ",")}% de ${formatBRL(Number(c.valor_base))}` : ""}${c.observacoes ? ` · ${c.observacoes}` : ""}`,
       entrada: Number(c.valor_calculado || 0), saida: 0, removivel: c.status === "pendente", origemTipo: "comissao" as const,
+      origemComissao: c.origem,
     })),
     ...f.reembolsos.map((e) => ({
       id: `r-${e.id}`, origemId: e.id, natureza: "reembolso" as MovNatureza, data: String(e.data_competencia || e.data_emissao).slice(0, 10),
@@ -148,9 +151,18 @@ export async function parcelarValeAoAcerto(colabId: string, p: PeriodoAcerto, ex
   if (error) throw error;
 }
 
-/** Remove do acerto apenas o vínculo; a despesa/comissão/desconto continua existindo. */
+/** Preserva as origens; viagens de CT-e perdem o cálculo antigo e voltam às elegíveis para novo percentual. */
 export async function removerDoAcerto(colabId: string, p: PeriodoAcerto, movs: MovMotorista[]) {
   for (const m of movs) {
+    if (m.origemTipo === "comissao" && m.origemComissao === "cte") {
+      const { error } = await (supabase.rpc as any)("remover_comissao_viagem_acerto", {
+        _colaborador_id: colabId,
+        _periodo_inicio: p.inicio,
+        _comissao_id: m.origemId,
+      });
+      if (error) throw error;
+      continue;
+    }
     if (m.origemTipo === "expense" && m.parcelasTotal) {
       const { error } = await (supabase.rpc as any)("remover_vale_parcelado_acerto", { _colaborador_id: colabId, _periodo_inicio: p.inicio, _expense_id: m.origemId });
       if (error) throw error;
