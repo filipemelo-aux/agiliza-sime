@@ -4,8 +4,9 @@ import { buildPrintHeaderHtml, fetchMatrizHeader } from "@/lib/printHeader";
 import { printBrandFooterHtml } from "@/lib/printBrand";
 import { formatCurrency } from "@/lib/masks";
 import { datasDebito } from "./multaDatas";
+import { textoDetran } from "./detranTexto";
 
-const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] ?? c));
+const esc = (s: unknown) => textoDetran(String(s ?? "")).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] ?? c));
 const rotulo = (k: string) => k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 const oculto = (k: string) => k.startsWith("normalizado_") || /url|receipt|codigo_verificacao/i.test(k);
 const vazio = (v: unknown) => v == null || v === "" || (Array.isArray(v) && !v.length);

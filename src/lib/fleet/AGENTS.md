@@ -12,3 +12,5 @@
 - FIPE lookups choose the Parallelum table through `fipeTipoPorVeiculo`: utilitario/passeio use carros, while trucks and implements keep caminhoes/manual entry, because light-vehicle brands such as Honda are absent from the truck table.
 - CRLV uses state-specific InfoSimples MA/TO/PA services (PA only for CNPJ owners); any plate may store a manually attached PDF in the same per-vehicle slot, in an authenticated manual function, with canonical owner documents and strict receipt-host validation; the browser downloads a preloaded PDF Blob so the final download never creates a new paid consultation.
 - CRLV state selection comes from the canonical owner's address (unique legacy owner fallback), never a previous debt consultation; all Brazilian states are selectable, but unsupported CRLV services are explicitly blocked.
+
+- Detran presentation uses detranTexto on copies of saved/live responses and print text, repairing misdecoded UTF-8 without rewriting source records or URLs.

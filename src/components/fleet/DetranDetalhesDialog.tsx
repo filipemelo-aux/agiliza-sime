@@ -11,6 +11,7 @@ import { toast } from "@/lib/notice";
 import { exportDetranDetalhesPdf } from "@/lib/fleet/detranDetalhesPdf";
 import { datasDebito } from "@/lib/fleet/multaDatas";
 import { DetranFontes } from "./DetranFontes";
+import { apresentacaoDetran } from "@/lib/fleet/detranTexto";
 
 type Consulta = { id: string; uf: string; created_at: string; price: string | null; response: unknown; importacao: any };
 
@@ -24,7 +25,7 @@ export function DetranDetalhesDialog({ open, onOpenChange, vehicle }: { open: bo
     setLista(null);
     supabase.from("vehicle_debt_consultas" as any).select("id, uf, created_at, price, response, importacao")
       .eq("vehicle_id", vehicle.id).order("created_at", { ascending: false }).limit(20)
-      .then(({ data }) => { const l = (data ?? []) as unknown as Consulta[]; setLista(l); setSel(l[0]?.id ?? ""); });
+      .then(({ data }) => { const l = apresentacaoDetran((data ?? []) as unknown as Consulta[]); setLista(l); setSel(l[0]?.id ?? ""); });
   }, [open, vehicle]);
   const c = lista?.find((x) => x.id === sel);
   const quando = (s: string) => new Date(s).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });

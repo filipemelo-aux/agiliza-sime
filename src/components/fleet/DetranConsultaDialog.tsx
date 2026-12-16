@@ -11,6 +11,7 @@ import { ExternalLink } from "lucide-react";
 import { documentoDoProprietario } from "../../../supabase/functions/vehicle-debts-sync/proprietario";
 import { validarCadastroConsulta, type Fonte } from "../../../supabase/functions/vehicle-debts-sync/resultado";
 import { DetranFontes } from "./DetranFontes";
+import { apresentacaoDetran, textoDetran } from "@/lib/fleet/detranTexto";
 
 const UFS = "AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO".split(" ");
 const LOGIN_UFS = ["MG", "RS", "SC", "SP"];
@@ -45,7 +46,7 @@ export function Valor({ v }: { v: unknown }) {
       </div>
     );
   }
-  return <span>{String(v)}</span>;
+  return <span>{textoDetran(String(v))}</span>;
 }
 
 export function DetranConsultaDialog({ open, onOpenChange, vehicle, onSaved }: {
@@ -102,11 +103,11 @@ export function DetranConsultaDialog({ open, onOpenChange, vehicle, onSaved }: {
     }
     if (!data?.ok) {
       const extra = Array.isArray(data?.errors) && data.errors.length ? ` — ${data.errors.join("; ")}` : "";
-      if (data?.importacao) setRes({ data: [], price: data.price, importacao: data.importacao });
+      if (data?.importacao) setRes(apresentacaoDetran({ data: [], price: data.price, importacao: data.importacao }));
       if (data?.history_saved) onSaved?.();
       setErro(`${data?.error ?? "Consulta não concluída"}${extra}`); return;
     }
-    setRes({ data: data.data, price: data.price, importacao: data.importacao ?? null });
+    setRes(apresentacaoDetran({ data: data.data, price: data.price, importacao: data.importacao ?? null }));
     if (data.importacao) onSaved?.();
     } catch (error) {
       setErro(error instanceof Error ? error.message : "Não foi possível concluir a consulta. Os dados anteriores foram preservados.");
