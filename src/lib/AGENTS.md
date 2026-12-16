@@ -1,3 +1,4 @@
 - Accounting package statement: fresh Open Finance query per competence, saved as OFX (ofxExport.ts).
 - Invoice toolbar uses receivableSelection for original-value totals and mixed paid/unpaid action blocking; grid footers keep remaining balances so selection does not change debt totals.
 - Freight cheque beneficiary options use registry IDs/documents to deduplicate owner and driver; the selected profile and name must match in the PDF and cheque record without changing the contract payee.
+- Manual and version-prompt updates share appRefresh.ts: revalidate the current page and loaded modules with a bounded wait, then use a real location.reload() rather than a normal navigation.

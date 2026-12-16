@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { refreshApplication } from "@/lib/appRefresh";
 
 const CHECK_INTERVAL = 30 * 1000; // Check every 30 seconds
 const VERSION_URL = "/version.json";
@@ -48,10 +49,7 @@ export function useVersionCheck() {
   }, []);
 
   const applyUpdate = useCallback(() => {
-    if (newVersion) {
-      localStorage.setItem("app_version", newVersion);
-    }
-    window.location.reload();
+    void refreshApplication(newVersion || undefined);
   }, [newVersion]);
 
   const dismissUpdate = useCallback(() => {
