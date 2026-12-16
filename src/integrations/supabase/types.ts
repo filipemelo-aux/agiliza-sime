@@ -7024,6 +7024,10 @@ export type Database = {
         Args: { _expense_id: string }
         Returns: undefined
       }
+      fn_refresh_fleet_expense_status: {
+        Args: { _original: string; _tenant: string }
+        Returns: undefined
+      }
       fn_resolve_profile_for_cte_previsao: {
         Args: {
           _cte: Omit<

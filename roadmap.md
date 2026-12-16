@@ -128,3 +128,5 @@
 ## Contratos de frete
 - [x] Escolha do nominal do cheque entre proprietário e motorista distintos; mesma pessoa dispensa seleção; impressão e registro exercitados por testes, janela conferida com dados simulados sem emissão real, sincronização preserva o nominal escolhido.
 - [x] Frete total ou adiantamento + saldo: duas contas a pagar quando houver divisão, PIX preenchido no saldo, proteção de parcelas pagas, impressão e status separados; criação, edição e exclusão reais testadas com R$ 1.000 (700/300), edição para R$ 1.200 (700/500), PDF A4 em uma página e sete testes aprovados; registros temporários removidos
+
+- [x] Vincular quitação agrupada dos documentos da frota nos dois locais: cinco documentos da QEJ5A79 pagos e saldo zero conferidos na tela; pagamento direto, agrupado, parcial, estorno e remoção do vínculo testados com registros temporários removidos; 16 testes aprovados, sem duplicar baixa financeira.

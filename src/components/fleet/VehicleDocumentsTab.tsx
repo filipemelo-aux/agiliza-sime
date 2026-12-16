@@ -194,8 +194,9 @@ export function VehicleDocumentsTab({ vehicleId, vehiclePlate, readOnly = false 
     setPaying(true);
     try {
       const { data: exp, error: e1 } = await supabase.from("expenses")
-        .select("valor_total, valor_pago, status").eq("id", payDoc.expense_id).single();
+        .select("valor_total, valor_pago, status, deleted_at").eq("id", payDoc.expense_id).single();
       if (e1) throw e1;
+      if (exp.deleted_at) throw new Error("Esta conta foi agrupada ou removida. Confira o pagamento da conta agrupada em Contas a Pagar.");
       const restante = Math.round((Number((exp as any).valor_total) - Number((exp as any).valor_pago || 0)) * 100) / 100;
       if ((exp as any).status === "pago" || restante <= 0) throw new Error("Esta conta já está quitada.");
       const { data: { user } } = await supabase.auth.getUser();

@@ -1,5 +1,7 @@
 # Fleet rules
 
+- Fleet payment status follows the linked original expense or its active expense_group_items parent; database triggers handle settlement, reversal and group removal without duplicating original payments. Document payment must reject soft-deleted originals to avoid paying a grouped debt twice.
+
 - Historical exercises use a shared numeric bucket for manual entry and aggregation; retain imported source years and debt keys for audit and deduplication, displaying their bucket label instead of rewriting consultation data.
 
 - Document/fine status (vencido, a vencer em 30 dias, em dia) comes from the due date in `fleetDocumentStatus.ts`, not the stored status alone, so stale records still show as overdue.

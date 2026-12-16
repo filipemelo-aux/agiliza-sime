@@ -540,6 +540,13 @@
       "when": 1797428927085,
       "tag": "0076_reset_removed_trip_commission",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1797431532404,
+      "tag": "0077_sync_grouped_fleet_document_payments",
+      "breakpoints": true
     }
   ]
 }
