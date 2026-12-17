@@ -10,6 +10,7 @@ import { formatCurrency } from "@/lib/masks";
 import { formatDateBR, getLocalDateISO } from "@/lib/date";
 import { EmpresaFilter } from "./EmpresaControls";
 import { cn } from "@/lib/utils";
+import { checkPayableDueDate } from "@/lib/checkPayableRows";
 
 export interface PayableOption {
   /** Chave única da linha (id da parcela quando parcelado) */
@@ -107,6 +108,7 @@ export function PayablePickerDialog({ open, onOpenChange, payables, loading, sel
     const today = getLocalDateISO();
     const t = term.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     return payables
+      .map((p) => ({ ...p, data_vencimento: checkPayableDueDate(p) }))
       .filter((p) => {
         const balance = Math.max(0, Number(p.valor_total) - Number(p.valor_pago || 0));
         if (status === "abertas" && (p.status === "pago" || balance <= 0)) return false;
@@ -117,8 +119,7 @@ export function PayablePickerDialog({ open, onOpenChange, payables, loading, sel
         if (!t) return true;
         return [p.descricao, p.favorecido_nome, p.plano_contas_nome, p.veiculo_placa, p.fornecedor_cnpj].some((v) => String(v || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(t));
       })
-      .sort((a, b) => String(a.data_vencimento || "9999").localeCompare(String(b.data_vencimento || "9999")))
-      .slice(0, 300);
+      .sort((a, b) => String(a.data_vencimento || "9999").localeCompare(String(b.data_vencimento || "9999")) || a.id.localeCompare(b.id));
   }, [payables, term, status, empresa, vencidas]);
 
   return (

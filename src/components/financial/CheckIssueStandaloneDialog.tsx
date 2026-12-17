@@ -17,6 +17,7 @@ import { formatCurrency, maskCurrency, unmaskCurrency } from "@/lib/masks";
 import { personDisplayName } from "@/lib/personName";
 import { formatDateBR, getLocalDateISO } from "@/lib/date";
 import { toast } from "@/lib/notice";
+import { checkPayableDueDate, fetchCheckRows } from "@/lib/checkPayableRows";
 import { Link2, Plus, Search, WalletCards, X } from "lucide-react";
 
 type LinkType = "conta_pagar" | "movimentacao";
@@ -62,61 +63,71 @@ export function CheckIssueStandaloneDialog({ open, onOpenChange, onSaved }: Prop
 
   const loadData = async () => {
     setLoading(true);
-    const [expensesReq, accountsReq, coaReq, instReq] = await Promise.all([
-      supabase.from("expenses")
-        .select("id, descricao, valor_total, valor_pago, status, data_vencimento, data_emissao, favorecido_nome, favorecido_id, empresa_id, forma_pagamento, plano_contas_id, veiculo_placa, fornecedor_cnpj")
-        .is("deleted_at", null)
-        .order("data_vencimento", { ascending: true })
-        .limit(1000),
-      supabase.from("contas_bancarias").select("id, nome, banco, empresa_id").eq("ativo", true).order("nome"),
-      supabase.from("chart_of_accounts").select("id, codigo, nome, tipo, conta_pai_id, tipo_operacional").order("codigo"),
-      supabase.from("expense_installments").select("id, expense_id, numero_parcela, total_parcelas, valor, data_vencimento, status").order("numero_parcela"),
-    ]);
+    setRows([]);
+    try {
+      const [expensesReq, accountsReq, coaReq, instReq] = await Promise.all([
+        fetchCheckRows<any>((from, to) => supabase.from("expenses")
+          .select("id, descricao, valor_total, valor_pago, status, data_vencimento, data_emissao, favorecido_nome, favorecido_id, empresa_id, forma_pagamento, plano_contas_id, veiculo_placa, fornecedor_cnpj")
+          .is("deleted_at", null)
+          .neq("status", "pago")
+          .order("id", { ascending: true })
+          .range(from, to)),
+        supabase.from("contas_bancarias").select("id, nome, banco, empresa_id").eq("ativo", true).order("nome"),
+        supabase.from("chart_of_accounts").select("id, codigo, nome, tipo, conta_pai_id, tipo_operacional").order("codigo"),
+        fetchCheckRows<any>((from, to) => supabase.from("expense_installments").select("id, expense_id, numero_parcela, total_parcelas, valor, data_vencimento, status").order("id").range(from, to)),
+      ]);
+      if (accountsReq.error) throw accountsReq.error;
+      if (coaReq.error) throw coaReq.error;
 
-    const coaRows = (coaReq.data as PlanoContaOption[]) || [];
-    setPlanos(coaRows);
-    const coaMap = new Map<string, string>();
-    coaRows.forEach((c) => coaMap.set(c.id, `${c.codigo} · ${c.nome}`));
+      const coaRows = (coaReq.data as PlanoContaOption[]) || [];
+      setPlanos(coaRows);
+      const coaMap = new Map<string, string>();
+      coaRows.forEach((c) => coaMap.set(c.id, `${c.codigo} · ${c.nome}`));
 
-    const instByExpense = new Map<string, any[]>();
-    ((instReq.data as any[]) || []).forEach((i) => {
-      const list = instByExpense.get(i.expense_id) || [];
-      list.push(i);
-      instByExpense.set(i.expense_id, list);
-    });
+      const instByExpense = new Map<string, any[]>();
+      instReq.forEach((i) => {
+        const list = instByExpense.get(i.expense_id) || [];
+        list.push(i);
+        instByExpense.set(i.expense_id, list);
+      });
 
-    const expanded: ExpenseOption[] = [];
-    ((expensesReq.data as any[]) || []).forEach((e) => {
-      const base = {
-        ...e,
-        expense_id: e.id,
-        plano_contas_nome: e.plano_contas_id ? (coaMap.get(e.plano_contas_id) ?? null) : null,
-      } as ExpenseOption;
-      const parcelas = instByExpense.get(e.id) || [];
-      if (parcelas.length === 0) {
-        expanded.push({ ...base, parcela_label: null });
-        return;
-      }
-      parcelas
-        .sort((a, b) => (a.numero_parcela || 0) - (b.numero_parcela || 0))
-        .forEach((p) => {
-          const valor = Number(p.valor) || 0;
-          const pago = p.status === "pago" ? valor : 0;
-          expanded.push({
-            ...base,
-            id: p.id,
-            parcela_label: `${p.numero_parcela}/${p.total_parcelas || parcelas.length}`,
-            valor_total: valor,
-            valor_pago: pago,
-            status: p.status || base.status,
-            data_vencimento: p.data_vencimento,
+      const expanded: ExpenseOption[] = [];
+      expensesReq.forEach((e) => {
+        const base = {
+          ...e,
+          data_vencimento: checkPayableDueDate(e),
+          expense_id: e.id,
+          plano_contas_nome: e.plano_contas_id ? (coaMap.get(e.plano_contas_id) ?? null) : null,
+        } as ExpenseOption;
+        const parcelas = instByExpense.get(e.id) || [];
+        if (parcelas.length === 0) {
+          expanded.push({ ...base, parcela_label: null });
+          return;
+        }
+        parcelas
+          .sort((a, b) => (a.numero_parcela || 0) - (b.numero_parcela || 0))
+          .forEach((p) => {
+            const valor = Number(p.valor) || 0;
+            const pago = p.status === "pago" ? valor : 0;
+            expanded.push({
+              ...base,
+              id: p.id,
+              parcela_label: `${p.numero_parcela}/${p.total_parcelas || parcelas.length}`,
+              valor_total: valor,
+              valor_pago: pago,
+              status: p.status || base.status,
+              data_vencimento: p.data_vencimento || checkPayableDueDate(e),
+            });
           });
-        });
-    });
+      });
 
-    setRows(expanded);
-    setAccounts((accountsReq.data as BankAccount[]) || []);
-    setLoading(false);
+      setRows(expanded);
+      setAccounts((accountsReq.data as BankAccount[]) || []);
+    } catch (error) {
+      toast.error("Não foi possível carregar as contas para o cheque: " + (error instanceof Error ? error.message : String((error as any)?.message || error)));
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
