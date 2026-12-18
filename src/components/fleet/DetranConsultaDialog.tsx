@@ -9,14 +9,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { ProcessingOverlay } from "@/components/ui/processing-overlay";
 import { ExternalLink } from "lucide-react";
 import { documentoDoProprietario } from "../../../supabase/functions/vehicle-debts-sync/proprietario";
-import { validarCadastroConsulta, type Fonte } from "../../../supabase/functions/vehicle-debts-sync/resultado";
+import { validarCadastroConsulta, validarLoginGovSp, type Fonte } from "../../../supabase/functions/vehicle-debts-sync/resultado";
 import { DetranFontes } from "./DetranFontes";
 import { apresentacaoDetran, textoDetran } from "@/lib/fleet/detranTexto";
 
 const UFS = "AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO".split(" ");
 const LOGIN_UFS = ["MG", "RS", "SC", "SP"];
 // UFs cujos débitos (IPVA, licenciamento, multas) são gravados na tabela; usam só placa e RENAVAM
-const UFS_DEBITOS = ["MA", "PA", "TO", "GO"];
+const UFS_DEBITOS = ["MA", "PA", "TO", "GO", "SP"];
 const fmt = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 type Imp = { gravados: number; quitados: number; status?: string; fontes?: Fonte[]; aviso?: string | null; debitos: { tipo: string; ano: number; valor: number; descricao: string }[] } | null;
 
@@ -90,6 +90,8 @@ export function DetranConsultaDialog({ open, onOpenChange, vehicle, onSaved }: {
     if (!vehicle || loading) return;
     const cadastroErro = validarCadastroConsulta(uf, vehicle.plate.replace(/[^A-Z0-9]/gi, "").toUpperCase(), String(info?.renavam ?? "").replace(/\D/g, ""), documento.replace(/\D/g, ""));
     if (cadastroErro) { setErro(cadastroErro); return; }
+    const loginErro = uf === "SP" ? validarLoginGovSp(loginCpf, loginSenha) : null;
+    if (loginErro) { setErro(loginErro); return; }
     setLoading(true); setErro(null); setRes(null);
     try {
     const { data, error } = await supabase.functions.invoke("vehicle-debts-sync", {
@@ -111,7 +113,7 @@ export function DetranConsultaDialog({ open, onOpenChange, vehicle, onSaved }: {
     if (data.importacao) onSaved?.();
     } catch (error) {
       setErro(error instanceof Error ? error.message : "Não foi possível concluir a consulta. Os dados anteriores foram preservados.");
-    } finally { setLoading(false); }
+    } finally { setLoading(false); if (uf === "SP") setLoginSenha(""); }
   };
 
   return (
@@ -129,17 +131,18 @@ export function DetranConsultaDialog({ open, onOpenChange, vehicle, onSaved }: {
           {uf === "TO" && <div className="sm:col-span-3"><Label className="text-xs">CPF/CNPJ do proprietário *</Label>
             <Input className="h-8 text-xs" value={documento} onChange={(e) => setDocumento(e.target.value)} /></div>}
           {LOGIN_UFS.includes(uf) && <>
-            <div className="sm:col-span-1"><Label className="text-xs">{uf === "SP" ? "CPF login Detran-SP" : "CPF login gov.br"}</Label>
-              <Input className="h-8 text-xs" value={loginCpf} onChange={(e) => setLoginCpf(e.target.value)} /></div>
-            <div className="sm:col-span-2"><Label className="text-xs">Senha</Label>
-              <Input type="password" className="h-8 text-xs" value={loginSenha} onChange={(e) => setLoginSenha(e.target.value)} autoComplete="off" /></div>
+            <div className="sm:col-span-1"><Label htmlFor="detran-login-cpf" className="text-xs">CPF login Gov.br</Label>
+              <Input id="detran-login-cpf" className="h-8 text-xs" value={loginCpf} onChange={(e) => setLoginCpf(e.target.value)} /></div>
+            <div className="sm:col-span-2"><Label htmlFor="detran-login-senha" className="text-xs">Senha{uf === "SP" ? " do Gov.br" : ""}</Label>
+              <Input id="detran-login-senha" type="password" className="h-8 text-xs" value={loginSenha} onChange={(e) => setLoginSenha(e.target.value)} autoComplete="off" /></div>
           </>}
         </div>
+        {uf === "SP" && <p className="text-[11px] text-muted-foreground">São Paulo: use uma conta Gov.br ativa; não precisa ser do proprietário. A consulta de veículo de terceiros usa placa e RENAVAM. A senha não fica salva.</p>}
         {uf === "GO" && <p className="text-[11px] text-muted-foreground">Goiás: consulta o IPVA na SEFAZ-GO só com placa e RENAVAM. Licenciamento e multas do Detran-GO exigem gov.br do proprietário e não vêm nesta consulta.</p>}
         {uf === "MA" && <p className="text-[11px] text-muted-foreground">Maranhão: o retorno do Detran inclui IPVA e outros débitos da SEFAZ-MA, quando disponíveis. Auto de infração tributário aparece como IPVA, separado das multas de trânsito.</p>}
         {uf === "TO" && <p className="text-[11px] text-muted-foreground">Tocantins: Detran e SEFAZ são consultados separadamente. Se um órgão falhar, os dados disponíveis do outro são aproveitados.</p>}
         <p className="text-[11px] text-muted-foreground">Cada consulta é cobrada pela InfoSimples conforme a UF.</p>
-        <div className="flex justify-end"><Button onClick={consultar} disabled={loading || !vehicle || !info?.renavam || (uf === "TO" && ![11, 14].includes(documento.replace(/\D/g, "").length)) || (!UFS_DEBITOS.includes(uf) && !chassi.trim())}>Consultar</Button></div>
+        <div className="flex justify-end"><Button onClick={consultar} disabled={loading || !vehicle || !info?.renavam || (uf === "TO" && ![11, 14].includes(documento.replace(/\D/g, "").length)) || (uf === "SP" && !!validarLoginGovSp(loginCpf, loginSenha)) || (!UFS_DEBITOS.includes(uf) && !chassi.trim())}>Consultar</Button></div>
         {erro && <div className="rounded border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">{erro}</div>}
         {res && <div className="text-xs space-y-2">
           {res.price && <div className="text-muted-foreground">Custo da consulta: R$ {res.price}</div>}

@@ -6,10 +6,10 @@ import { z } from 'zod'
 import { describe, it, expect, vi } from 'vitest'
 import { endpointDebitos, endpointIpvaComplementar, documentoObrigatorio } from '../../../supabase/functions/vehicle-debts-sync/normalize'
 import { documentoDoProprietario } from '../../../supabase/functions/vehicle-debts-sync/proprietario'
-import { consolidarResultados, podeQuitarAusente, validarCadastroConsulta } from '../../../supabase/functions/vehicle-debts-sync/resultado'
+import { consolidarResultados, podeQuitarAusente, validarCadastroConsulta, validarLoginGovSp } from '../../../supabase/functions/vehicle-debts-sync/resultado'
 import { consultarFonte } from '../../../supabase/functions/vehicle-debts-sync/transporte'
 
-async function executar(uf: string, respostas: Record<string, unknown>, renavam = '12345678901') {
+async function executar(uf: string, respostas: Record<string, unknown>, renavam = '12345678901', credenciais: { login_cpf?: string; login_senha?: string } = {}) {
   const documentos: Record<string, unknown>[] = [{ id: 'antigo', observacoes: '[detran:MULTA-ANTIGA]', status_pagamento: 'Vencido', valor_total: 100 }]
   const historico: Record<string, unknown>[] = []
   const pagamentos: unknown[] = []
@@ -43,10 +43,10 @@ async function executar(uf: string, respostas: Record<string, unknown>, renavam 
   const deno = { env: { get: (nome: string) => ({ SUPABASE_SERVICE_ROLE_KEY: 'service-test', SUPABASE_URL: 'http://teste.local', SUPABASE_ANON_KEY: 'anon-test', LOVABLE_API_KEY: 'lov-test', UDC_INFOSIMPLES_API_KEY: 'info-test' } as Record<string, string>)[nome] }, serve: (h: typeof handler) => { handler = h } }
   const original = readFileSync(resolve(process.cwd(), 'supabase/functions/vehicle-debts-sync/index.ts'), 'utf8').replace(/^import .*\n/gm, '')
   const source = ts.transpileModule(original, { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.None } }).outputText
-  const carregar = new Function('createClient', 'z', 'corsHeaders', 'Deno', 'fetch', 'AbortSignal', 'endpointDebitos', 'endpointIpvaComplementar', 'documentoObrigatorio', 'documentoDoProprietario', 'consolidarResultados', 'podeQuitarAusente', 'validarCadastroConsulta', 'consultarFonte', source)
-  carregar(() => sb, z, {}, deno, fetchMock, { timeout: () => undefined }, endpointDebitos, endpointIpvaComplementar, documentoObrigatorio, documentoDoProprietario, consolidarResultados, podeQuitarAusente, validarCadastroConsulta, consultarFonte)
+  const carregar = new Function('createClient', 'z', 'corsHeaders', 'Deno', 'fetch', 'AbortSignal', 'endpointDebitos', 'endpointIpvaComplementar', 'documentoObrigatorio', 'documentoDoProprietario', 'consolidarResultados', 'podeQuitarAusente', 'validarCadastroConsulta', 'validarLoginGovSp', 'consultarFonte', source)
+  carregar(() => sb, z, {}, deno, fetchMock, { timeout: () => undefined }, endpointDebitos, endpointIpvaComplementar, documentoObrigatorio, documentoDoProprietario, consolidarResultados, podeQuitarAusente, validarCadastroConsulta, validarLoginGovSp, consultarFonte)
   if (!handler) throw new Error('Handler não registrado')
-  const response = await handler(new Request('http://teste.local', { method: 'POST', headers: { Authorization: 'Bearer usuario-test', 'Content-Type': 'application/json' }, body: JSON.stringify({ vehicle_id: '11111111-1111-4111-8111-111111111111', uf }) }))
+  const response = await handler(new Request('http://teste.local', { method: 'POST', headers: { Authorization: 'Bearer usuario-test', 'Content-Type': 'application/json' }, body: JSON.stringify({ vehicle_id: '11111111-1111-4111-8111-111111111111', uf, ...credenciais }) }))
   return { response, body: await response.json(), documentos, historico, pagamentos, fetchMock }
 }
 
@@ -77,5 +77,30 @@ describe('Handler de consulta e gravação de histórico', () => {
   it('MA cadastrado com RENAVAM incompleto é barrado antes do serviço pago', async () => {
     const r = await executar('MA', {}, '123')
     expect(r.response.status).toBe(400); expect(r.fetchMock).not.toHaveBeenCalled(); expect(r.historico).toEqual([])
+  })
+  it('SP usa a consulta dedicada com Gov.br, sem chassi, e grava os débitos sem guardar a senha', async () => {
+    const r = await executar('SP', { 'detran/sp/debitos': { code: 200, header: { billable: true, price: '0.26' }, data: [{
+      debitos_ipva: [{ exercicio: '2026', data_vencimento: '11/03/2026', valor: 1160.07, cota: '1' }],
+      debitos_licenciamento: [], debitos_multas: [], debitos_renainf: [],
+    }] } }, '12345678901', { login_cpf: '123.456.789-01', login_senha: 'senha-gov-teste' })
+    expect(r.body).toMatchObject({ ok: true, parcial: false, importacao: { status: 'sucesso', gravados: 1 }, price: '0.26' })
+    expect(r.documentos[1]).toMatchObject({ tipo_documento: 'IPVA', valor_total: 1160.07, data_vencimento: '2026-03-11' })
+    const [url, init] = r.fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toContain('/detran/sp/debitos')
+    const form = init.body as URLSearchParams
+    expect(form.get('login_cpf')).toBe('12345678901'); expect(form.get('login_senha')).toBe('senha-gov-teste')
+    expect(form.get('placa')).toBe('ABC1D23'); expect(form.get('renavam')).toBe('12345678901')
+    expect(form.has('chassi')).toBe(false); expect(form.has('uf')).toBe(false)
+    expect(JSON.stringify(r.historico)).not.toContain('senha-gov-teste')
+  })
+  it('SP sem Gov.br é barrado antes do serviço pago', async () => {
+    const r = await executar('SP', {})
+    expect(r.response.status).toBe(400); expect(r.body.error).toContain('CPF')
+    expect(r.fetchMock).not.toHaveBeenCalled(); expect(r.historico).toEqual([])
+  })
+  it('SP não repete automaticamente uma consulta que demorou', async () => {
+    const r = await executar('SP', { 'detran/sp/debitos': { code: 605 } }, '12345678901', { login_cpf: '12345678901', login_senha: 'senha-teste' })
+    expect(r.body).toMatchObject({ ok: false, history_saved: true })
+    expect(r.fetchMock).toHaveBeenCalledTimes(1)
   })
 })

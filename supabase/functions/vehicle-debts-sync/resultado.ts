@@ -51,6 +51,13 @@ export function avaliarFonte(endpoint: string, http: number | null, resposta: un
       motivo = 'Detran-MA não retornou todas as listas de débitos, incluindo a cobertura SEFAZ-MA; os registros anteriores foram preservados.'
     }
   }
+  if (utilizavel && endpoint === 'detran/sp/debitos') {
+    const campos = ['debitos_ipva', 'debitos_licenciamento', 'debitos_multas', 'debitos_renainf']
+    if (dados.some(item => campos.some(campo => !Array.isArray(item[campo])))) {
+      status = 'parcial'
+      motivo = 'Detran-SP não retornou todas as listas de débitos; os registros anteriores foram preservados.'
+    }
+  }
   const preco = header.price == null ? null : Number(header.price)
   return { endpoint, orgao, status, http_status: http, codigo, motivo, erros,
     custo: header.billable === false ? 0 : preco !== null && Number.isFinite(preco) ? preco : null,
@@ -79,6 +86,12 @@ export function consolidarResultados(uf: string, resultados: ResultadoFonte[], h
 export function podeQuitarAusente(uf: string, observacoes: string, status: string) {
   if (status !== 'sucesso') return false
   return uf !== 'GO' || observacoes.includes('[detran:IPVA-SEFAZGO-')
+}
+
+export function validarLoginGovSp(cpf: string, senha: string): string | null {
+  if (cpf.replace(/\D/g, '').length !== 11) return 'Informe o CPF com 11 dígitos da conta Gov.br.'
+  if (!senha) return 'Informe a senha da conta Gov.br para consultar o Detran-SP.'
+  return null
 }
 
 export function validarCadastroConsulta(uf: string, placa: string, renavam: string, documento: string): string | null {

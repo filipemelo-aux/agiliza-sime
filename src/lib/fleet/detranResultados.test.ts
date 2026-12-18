@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { avaliarFonte, consolidarResultados, podeQuitarAusente, validarCadastroConsulta, consultaSemDebitosConfirmados } from '../../../supabase/functions/vehicle-debts-sync/resultado'
+import { avaliarFonte, consolidarResultados, podeQuitarAusente, validarCadastroConsulta, validarLoginGovSp, consultaSemDebitosConfirmados } from '../../../supabase/functions/vehicle-debts-sync/resultado'
 
 const maCompleto = { ipva: [], outros_debitos_sefaz: [], debitos: [], debitos_autuacao: [], penalidades_multas: [], infracoes_autuacao: [] }
 const ipva = () => avaliarFonte('sefaz/to/ipva', 200, { code: 200, header: { billable: true, price: '0.24' }, data: [{ pagamentos: [{ descricao: 'IPVA 2026 COTA ÚNICA', valor: 'R$ 1.500,00', vencimento: '20/03/2026' }] }] }, 30)
@@ -53,6 +53,15 @@ describe('Consultas manuais MA/TO por fonte', () => {
     expect(validarCadastroConsulta('TO', 'ABC1D23', '12345678901', '')).not.toBeNull()
     expect(validarCadastroConsulta('MA', 'ABC1234', '123456789', '')).toBeNull()
     expect(validarCadastroConsulta('TO', 'ABC1D23', '12345678901', '12345678000199')).toBeNull()
+  })
+  it('SP exige todas as listas para confirmar uma resposta completa', () => {
+    expect(avaliarFonte('detran/sp/debitos', 200, { code: 200, data: [{ debitos_ipva: [] }] }, 10).status).toBe('parcial')
+    expect(avaliarFonte('detran/sp/debitos', 200, { code: 200, data: [{ debitos_ipva: [], debitos_licenciamento: [], debitos_multas: [], debitos_renainf: [] }] }, 10).status).toBe('sucesso')
+  })
+  it('SP valida CPF e senha Gov.br antes da consulta', () => {
+    expect(validarLoginGovSp('', '')).toContain('CPF')
+    expect(validarLoginGovSp('123.456.789-01', '')).toContain('senha')
+    expect(validarLoginGovSp('123.456.789-01', 'senha-teste')).toBeNull()
   })
   it('falha ou parcial sem débitos nunca deixa a frota em dia; histórico antigo segue compatível', () => {
     expect(consultaSemDebitosConfirmados({ status: 'falha', debitos: [] })).toBe(false)

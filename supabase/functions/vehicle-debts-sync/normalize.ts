@@ -4,12 +4,20 @@ export type Debito = { tipo: 'IPVA' | 'Licenciamento' | 'Multa'; ano: number; va
 const br = (s?: string | null) => { const m = String(s ?? '').match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? `${m[3]}-${m[2]}-${m[1]}` : null }
 const num = (v: unknown) => { const n = typeof v === 'number' ? v : Number(String(v ?? '').replace(/[^\d,-]/g, '').replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0 }
 const r2 = (n: number) => Math.round(n * 100) / 100
+// SP pode devolver tanto números JSON quanto textos com decimal americano ou brasileiro.
+const valorSP = (v: unknown) => {
+  if (typeof v === 'number') return r2(v)
+  const texto = String(v ?? '').replace(/[^\d,.-]/g, '')
+  const n = Number(texto.includes(',') ? texto.replace(/\./g, '').replace(',', '.') : texto)
+  return Number.isFinite(n) ? r2(n) : 0
+}
 
 /** Endpoint InfoSimples que traz débitos para a UF (null = só restrições, sem débitos). */
 export function endpointDebitos(uf: string): string | null {
   if (uf === 'MA') return 'detran/ma/licenciamento'
   if (uf === 'PA') return 'detran/pa/veiculo'
   if (uf === 'TO') return 'detran/to/veiculo'
+  if (uf === 'SP') return 'detran/sp/debitos'
   if (uf === 'GO') return 'sefaz/go/ipva' // Detran-GO exige gov.br; SEFAZ-GO só placa+RENAVAM
   return null
 }
@@ -126,6 +134,39 @@ export function normalizar(uf: string, item: any, hoje: string): Debito[] {
     }
     for (const [ano, x] of porAno) out.push({ tipo: 'IPVA', ano, valor: x.valor, vencimento: `${ano}-12-31` < hoje ? `${ano}-12-31` : hoje, chave: `IPVA-SEFAZGO-${ano}`,
       descricao: `IPVA ${ano} (SEFAZ-GO)${x.procs.length ? ` — processo ${x.procs.join(', ')}` : ''}`.slice(0, 300) })
+  }
+  if (uf === 'SP') {
+    const ipva = new Map<string, Debito>()
+    for (const p of item?.debitos_ipva ?? []) {
+      const vencimento = br(p?.data_vencimento)
+      const ano = Number(p?.exercicio) || Number(vencimento?.slice(0, 4)) || anoHoje
+      const valor = valorSP(p?.normalizado_valor ?? p?.valor)
+      if (valor <= 0) continue
+      const cota = String(p?.cota ?? '').trim()
+      const nomeCota = String(p?.nome_cota ?? '').trim()
+      const chave = `IPVA-SP-${ano}-${cota || vencimento || 'unica'}`
+      ipva.set(chave, { tipo: 'IPVA', ano, valor, vencimento: vencimento ?? `${ano}-12-31`, chave,
+        descricao: `IPVA ${ano} (Detran-SP${nomeCota ? ` — ${nomeCota}` : ''}${cota ? `, cota ${cota}` : ''})`.slice(0, 300) })
+    }
+    out.push(...ipva.values())
+    const licenciamento = new Map<number, { valor: number; venc: string }>()
+    for (const d of item?.debitos_licenciamento ?? []) {
+      const vencimento = br(d?.data_vencimento)
+      const ano = Number(d?.exercicio) || Number(vencimento?.slice(0, 4)) || anoHoje
+      const valor = valorSP(d?.normalizado_valor ?? d?.valor)
+      if (valor <= 0) continue
+      const atual = licenciamento.get(ano)
+      const venc = vencimento ?? `${ano}-12-31`
+      licenciamento.set(ano, { valor: r2((atual?.valor ?? 0) + valor), venc: atual && atual.venc < venc ? atual.venc : venc })
+    }
+    for (const [ano, d] of licenciamento) out.push({ tipo: 'Licenciamento', ano, valor: d.valor, vencimento: d.venc,
+      chave: `LIC-SP-${ano}`, descricao: `Licenciamento ${ano} (Detran-SP)` })
+    for (const f of [...(item?.debitos_multas ?? []), ...(item?.debitos_renainf ?? [])]) {
+      const auto = String(f?.auto_infracao ?? f?.numero_autuacao ?? f?.auto ?? '').trim()
+      const municipio = String(f?.municipio ?? '').trim()
+      multa(auto, valorSP(f?.normalizado_valor ?? f?.valor), br(f?.data_vencimento) ?? br(f?.data_infracao ?? f?.normalizado_data),
+        `${f?.descricao ?? 'Multa Detran-SP'}${municipio ? ` — ${municipio}` : ''}`)
+    }
   }
   if (uf === 'MA') {
     const porAno = new Map<number, { valor: number; venc: string }>()

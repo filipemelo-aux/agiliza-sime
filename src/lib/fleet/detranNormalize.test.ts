@@ -30,10 +30,28 @@ describe("normalizar débitos do Detran", () => {
     }, "2026-11-17");
     expect(r.map((d) => [d.tipo, d.ano, d.valor])).toEqual([["IPVA", 2025, 15.5], ["Licenciamento", 2025, 85.13], ["Multa", 2024, 85.13]]);
   });
-  it("MA, PA e TO usam consultas dedicadas de débitos", () => {
+  it("MA, PA, TO e SP usam consultas dedicadas de débitos", () => {
     expect(endpointDebitos("TO")).toBe("detran/to/veiculo");
     expect(endpointDebitos("PA")).toBe("detran/pa/veiculo");
+    expect(endpointDebitos("SP")).toBe("detran/sp/debitos");
     expect(endpointDebitos("GO")).toBe("sefaz/go/ipva");
+  });
+  it("SP: separa parcelas, usa vencimento da multa e não duplica RENAINF", () => {
+    const multaSp = { auto_infracao: "ABC123", data_infracao: "01/01/2026", data_vencimento: "15/05/2026", valor: 203.62, descricao: "Excesso de velocidade", municipio: "SÃO PAULO / SP" };
+    const r = normalizar("SP", {
+      debitos_ipva: [
+        { exercicio: "2026", data_vencimento: "11/03/2026", valor: 1160.07, cota: "1", nome_cota: "Pagamento Parcelado" },
+        { exercicio: "2026", data_vencimento: "11/04/2026", valor: "1.160,07", cota: "2", nome_cota: "Pagamento Parcelado" },
+      ],
+      debitos_licenciamento: [{ exercicio: "2026", data_vencimento: "30/04/2026", valor: "174.08" }],
+      debitos_multas: [multaSp], debitos_renainf: [multaSp],
+    }, "2026-12-18");
+    expect(r.map(d => [d.chave, d.tipo, d.valor, d.vencimento])).toEqual([
+      ["IPVA-SP-2026-1", "IPVA", 1160.07, "2026-03-11"],
+      ["IPVA-SP-2026-2", "IPVA", 1160.07, "2026-04-11"],
+      ["LIC-SP-2026", "Licenciamento", 174.08, "2026-04-30"],
+      ["MULTA-ABC123", "Multa", 203.62, "2026-05-15"],
+    ]);
   });
   it("TO: soma parcelas por exercício e usa valor atual sem somar juros novamente", () => {
     const r = normalizar("TO", { debitos: [

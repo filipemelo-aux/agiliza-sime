@@ -3,7 +3,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 import { z } from 'npm:zod@3'
 import { endpointDebitos, endpointIpvaComplementar, documentoObrigatorio } from './normalize.ts'
 import { documentoDoProprietario } from './proprietario.ts'
-import { consolidarResultados, podeQuitarAusente, validarCadastroConsulta } from './resultado.ts'
+import { consolidarResultados, podeQuitarAusente, validarCadastroConsulta, validarLoginGovSp } from './resultado.ts'
 import { consultarFonte } from './transporte.ts'
 
 const GATEWAY = 'https://connector-gateway.lovable.dev/udc_infosimples'
@@ -35,6 +35,11 @@ Deno.serve(async (req) => {
       : createClient(url, anon, { global: { headers: { Authorization: auth } } })
     const p = Body.safeParse(await req.json())
     if (!p.success) return json({ error: p.error.flatten().fieldErrors }, 400)
+    const uf = p.data.uf.toUpperCase()
+    if (uf === 'SP') {
+      const erroLogin = validarLoginGovSp(p.data.login_cpf ?? '', p.data.login_senha ?? '')
+      if (erroLogin) return json({ error: erroLogin }, 400)
+    }
     let u: { user: { id: string | null } }
     if (interno) {
       if (!p.data.tenant_id) return json({ error: 'tenant_id obrigatório' }, 400)
@@ -55,7 +60,6 @@ Deno.serve(async (req) => {
       if (upErr) return json({ error: 'Não foi possível salvar o chassi: ' + upErr.message }, 400)
       v.chassis = novoChassi
     }
-    const uf = p.data.uf.toUpperCase()
     // Dedicated debt endpoints do not require chassis.
     const endpoint = endpointDebitos(uf) ?? 'detran/restricoes'
     const soPlacaRenavam = endpoint !== 'detran/restricoes'
@@ -80,8 +84,9 @@ Deno.serve(async (req) => {
       if (doc.length !== 11 && doc.length !== 14) return json({ error: 'Informe CPF com 11 dígitos ou CNPJ com 14 dígitos do proprietário.' }, 400)
       form.set(doc.length > 11 ? 'cnpj' : 'cpf', doc)
     }
-    if (p.data.login_cpf && !soPlacaRenavam) form.set('login_cpf', p.data.login_cpf.replace(/\D/g, ''))
-    if (p.data.login_senha && !soPlacaRenavam) form.set('login_senha', p.data.login_senha)
+    const enviarLogin = !soPlacaRenavam || uf === 'SP'
+    if (p.data.login_cpf && enviarLogin) form.set('login_cpf', p.data.login_cpf.replace(/\D/g, ''))
+    if (p.data.login_senha && enviarLogin) form.set('login_senha', p.data.login_senha)
 
     const chamar = (ep: string, body: URLSearchParams, repetir = false) => consultarFonte(ep, () =>
       fetch(`${GATEWAY}/api/v2/consultas/${ep}`, {
@@ -91,8 +96,8 @@ Deno.serve(async (req) => {
         }), [lov, key, serviceKey, p.data.login_senha ?? ''], repetir)
     const epIpva = endpointIpvaComplementar(uf)
     const formIpva = new URLSearchParams({ ...base, timeout: '35', ...(doc ? { [doc.length > 11 ? 'cnpj' : 'cpf']: doc } : {}) })
-    // MA/TO: cada clique faz uma tentativa por fonte, sem repetição automática.
-    const resultados = await Promise.all([chamar(endpoint, form, uf !== 'MA' && uf !== 'TO'), ...(epIpva ? [chamar(epIpva, formIpva)] : [])])
+    // MA/TO/SP: cada clique faz uma tentativa por fonte, sem repetição automática.
+    const resultados = await Promise.all([chamar(endpoint, form, !['MA', 'TO', 'SP'].includes(uf)), ...(epIpva ? [chamar(epIpva, formIpva)] : [])])
     const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })
     const resumo = consolidarResultados(uf, resultados, hoje)
     for (const fonte of resumo.fontes) console.info(JSON.stringify({ evento: 'consulta_frota', uf, ...fonte }))
