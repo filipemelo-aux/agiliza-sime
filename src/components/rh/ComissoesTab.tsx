@@ -48,7 +48,7 @@ const formatBRL = (n: number) =>
  * Tipo "Motorista" + Operação "Frete":
  *   Lista CT-es elegíveis (autorizados na SEFAZ, com motorista colaborador-RH
  *   e sem comissão gerada). O usuário define o % e seleciona quais CT-es
- *   geram comissão. Cálculo: valor_frete * (% / 100).
+ *   geram comissão. Base: contrato vinculado ou, sem contrato, frete do CT-e.
  *
  * Tipo "Por Embarque": desabilitado ("Em manutenção").
  */
@@ -412,7 +412,7 @@ export function ComissoesTab({ colaboradores, periodo, onAdicionar }: ComissoesT
               />
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Cálculo: <span className="font-medium">valor do frete × percentual</span>. Comissões
+              Cálculo: <span className="font-medium">valor do contrato × percentual; sem contrato, valor do CT-e × percentual</span>. Comissões
               ficam <Badge variant="outline" className="text-[9px] px-1.5 py-0">pendente</Badge>{" "}
               até serem enviadas para a folha.
             </p>
@@ -489,7 +489,7 @@ export function ComissoesTab({ colaboradores, periodo, onAdicionar }: ComissoesT
                           )}
                           <div className="flex items-center justify-between pt-1.5 border-t border-border/60">
                             <div>
-                              <p className="text-[9px] uppercase text-muted-foreground tracking-wide">Frete</p>
+                              <p className="text-[9px] uppercase text-muted-foreground tracking-wide">{c.origem_base === "contrato" ? "Valor do contrato" : "Frete do CT-e"}</p>
                               <p className="font-semibold tabular-nums">{formatBRL(c.valor_frete)}</p>
                             </div>
                             {!isDone && (
