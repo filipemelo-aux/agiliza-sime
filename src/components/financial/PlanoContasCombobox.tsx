@@ -48,6 +48,8 @@ interface PlanoContasComboboxProps {
   onCreated?: (option: PlanoContaOption) => void;
   /** Exibe o caminho das contas pai no valor selecionado (trigger). No dropdown sempre aparece. */
   showParentPathOnSelected?: boolean;
+  /** Aplica a mesma restrição às opções recarregadas ou criadas dentro do campo. */
+  optionFilter?: (option: PlanoContaOption) => boolean;
 }
 
 const normalize = (s: string) =>
@@ -71,6 +73,7 @@ export function PlanoContasCombobox({
   defaultTipo = "despesa",
   onCreated,
   showParentPathOnSelected = true,
+  optionFilter,
 }: PlanoContasComboboxProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -116,8 +119,9 @@ export function PlanoContasCombobox({
 
   const merged = useMemo(() => {
     const seen = new Set(options.map((o) => o.id));
-    return [...options, ...extras.filter((e) => !seen.has(e.id))];
-  }, [options, extras]);
+    const all = [...options, ...extras.filter((e) => !seen.has(e.id))];
+    return optionFilter ? all.filter(optionFilter) : all;
+  }, [options, extras, optionFilter]);
 
   // Caminho das contas pai: "2 Despesas › 2.1 Operacionais"
   const parentPathOf = useCallback(

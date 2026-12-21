@@ -309,10 +309,17 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
   // Fornecedor informal (borracharia/lavajato): habilita cadastro simplificado e busca por telefone/e-mail.
   const informalSupplier = isInformalSupplierAccount(selectedAccount?.codigo);
 
-  // When maintenance switch is toggled ON, auto-select the maintenance chart account
+  const skipMaintenanceAutoSelectRef = useRef(false);
+
+  // When maintenance switch is toggled ON, auto-select a maintenance chart account allowed for the vehicle
   useEffect(() => {
     if (isManutencao && !planoContasId) {
-      const manutencaoAccount = despesaChartAccounts.find(a => a.tipo_operacional === "manutencao");
+      if (skipMaintenanceAutoSelectRef.current) {
+        skipMaintenanceAutoSelectRef.current = false;
+        return;
+      }
+      const manutencaoAccount = despesaChartAccounts.find(a =>
+        a.tipo_operacional === "manutencao" && !expenseAccountVehicleError(a, expenseVehicles, chartAccounts));
       if (manutencaoAccount) {
         setPlanoContasId(manutencaoAccount.id);
       }
@@ -835,6 +842,24 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
   const allowedChartAccounts = despesaChartAccounts.filter(
     account => !expenseAccountVehicleError(account, expenseVehicles, chartAccounts),
   );
+  const handledAccountVehicleErrorRef = useRef<string | null>(null);
+
+  // A placa pode ser escolhida depois da conta: nesse caso, não mantém uma seleção que passou a ser inválida.
+  useEffect(() => {
+    if (!open) {
+      handledAccountVehicleErrorRef.current = null;
+      return;
+    }
+    if (!accountVehicleError) {
+      handledAccountVehicleErrorRef.current = null;
+      return;
+    }
+    if (handledAccountVehicleErrorRef.current === accountVehicleError) return;
+    handledAccountVehicleErrorRef.current = accountVehicleError;
+    skipMaintenanceAutoSelectRef.current = true;
+    setPlanoContasId("");
+    toast.warning(`${accountVehicleError} A conta foi desmarcada; selecione outra conta compatível.`);
+  }, [open, accountVehicleError]);
 
   const abrirRateio = (modo: RateioModo) => {
     setRateioPerguntaAberta(false);
@@ -1491,6 +1516,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
                     }
                   }}
                   options={allowedChartAccounts}
+                  optionFilter={(account) => !expenseAccountVehicleError(account, expenseVehicles, [...chartAccounts, account])}
                   onCreated={(option) => {
                     const created: ChartAccount = {
                       ...option,
@@ -1502,11 +1528,9 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
                       : [...previous, created]);
                   }}
                 />
-                {accountVehicleHint && (
-                  <p className={`mt-1.5 text-[11px] leading-relaxed ${accountVehicleError ? "text-destructive" : "text-muted-foreground"}`}>
-                    {accountVehicleError || accountVehicleHint}
-                  </p>
-                )}
+                <p className={`mt-1.5 text-[11px] leading-relaxed ${accountVehicleError ? "text-destructive" : "text-muted-foreground"}`}>
+                  {accountVehicleError || accountVehicleHint || "Ao escolher uma placa, a lista de contas será filtrada pela categoria do veículo."}
+                </p>
 
               </div>
               <EmpresaSelect value={empresaSelecionada} onChange={setEmpresaSelecionada} />
