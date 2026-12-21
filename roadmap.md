@@ -130,3 +130,5 @@
 - [x] Frete total ou adiantamento + saldo: duas contas a pagar quando houver divisão, PIX preenchido no saldo, proteção de parcelas pagas, impressão e status separados; criação, edição e exclusão reais testadas com R$ 1.000 (700/300), edição para R$ 1.200 (700/500), PDF A4 em uma página e sete testes aprovados; registros temporários removidos
 
 - [x] Vincular quitação agrupada dos documentos da frota nos dois locais: cinco documentos da QEJ5A79 pagos e saldo zero conferidos na tela; pagamento direto, agrupado, parcial, estorno e remoção do vínculo testados com registros temporários removidos; 16 testes aprovados, sem duplicar baixa financeira.
+
+- [x] Sugestão de KM por data em despesa/manutenção: média aritmética entre abastecimentos anterior e posterior, leitura exata no mesmo dia, origem e ausência de par explícitas; 16 testes aprovados e tela conferida com dados simulados, sem alterar registros existentes.

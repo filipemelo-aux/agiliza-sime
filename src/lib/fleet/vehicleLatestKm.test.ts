@@ -14,16 +14,33 @@ describe("pickLatestKm", () => {
   });
 });
 
-import { pickNearestFueling } from "./vehicleLatestKm";
+import { pickNearestFueling, describeLatestKm } from "./vehicleLatestKm";
 describe("pickNearestFueling", () => {
-  it("usa o abastecimento do mesmo dia ou anterior mais próximo", () => {
-    expect(pickNearestFueling({ km_atual: 1000, data_abastecimento: "2026-12-08" }, { km_atual: 1500, data_abastecimento: "2026-12-20" }, "2026-12-10")?.km).toBe(1000);
+  it("faz a média entre anterior e posterior mesmo quando o anterior é mais próximo", () => {
+    expect(pickNearestFueling({ km_atual: 1000, data_abastecimento: "2026-12-08" }, { km_atual: 1500, data_abastecimento: "2026-12-20" }, "2026-12-10")?.km).toBe(1250);
   });
-  it("usa o posterior quando está mais perto da data", () => {
-    expect(pickNearestFueling({ km_atual: 1000, data_abastecimento: "2026-11-01" }, { km_atual: 1500, data_abastecimento: "2026-12-11" }, "2026-12-10")?.km).toBe(1500);
+  it("faz a média mesmo quando o posterior é mais próximo", () => {
+    expect(pickNearestFueling({ km_atual: 1000, data_abastecimento: "2026-11-01" }, { km_atual: 1500, data_abastecimento: "2026-12-11" }, "2026-12-10")?.km).toBe(1250);
   });
   it("sem anterior, usa o posterior", () => {
     expect(pickNearestFueling(null, { km_atual: 900, data_abastecimento: "2026-12-12" }, "2026-12-10")?.km).toBe(900);
+  });
+  it("no mesmo dia mantém a leitura exata, sem média", () => {
+    expect(pickNearestFueling({ km_atual: 1000, data_abastecimento: "2026-12-10T12:00:00" }, { km_atual: 1500, data_abastecimento: "2026-12-20" }, "2026-12-10"))
+      .toEqual({ km: 1000, data: "2026-12-10T12:00:00", origem: "abastecimento" });
+  });
+  it("arredonda a média para KM inteiro e informa ambas as fontes", () => {
+    const k = pickNearestFueling({ km_atual: "1000", data_abastecimento: "2026-12-08" }, { km_atual: "1501", data_abastecimento: "2026-12-20" }, "2026-12-10")!;
+    expect(k.km).toBe(1251);
+    expect(describeLatestKm(k)).toBe("1.251 km — estimado pela média entre abastecimentos: 1.000 km (08/12/2026) e 1.501 km (20/12/2026); arredondado para KM inteiro");
+  });
+  it("sem posterior, informa por que não calculou a média", () => {
+    const k = pickNearestFueling({ km_atual: 1000, data_abastecimento: "2026-12-08" }, null, "2026-12-10")!;
+    expect(k.km).toBe(1000);
+    expect(describeLatestKm(k)).toContain("sem abastecimento posterior para calcular a média");
+  });
+  it("ignora leituras zeradas e não inventa KM sem abastecimentos", () => {
+    expect(pickNearestFueling({ km_atual: 0, data_abastecimento: "2026-12-08" }, null, "2026-12-10")).toBeNull();
   });
 });
 

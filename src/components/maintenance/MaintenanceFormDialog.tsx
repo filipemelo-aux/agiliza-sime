@@ -288,6 +288,7 @@ export function MaintenanceFormDialog({ open, onOpenChange, onSaved, editId }: P
               onItensManutencaoChange={setItensManutencao}
               onTotalChange={setTotal}
               hasNfse={false}
+              referenceDate={dataManutencao}
             />
 
             {tipoManutencao === "revisao" && veiculoId && vehicleIntervalo && (

@@ -94,23 +94,26 @@ export function MaintenanceFields({
 
   const suggestedRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!veiculoId) { setLastKm(null); setLatestKm(null); return; }
+    setLastKm(null); setLatestKm(null);
+    if (!veiculoId) { suggestedRef.current = null; return; }
     let cancel = false;
     Promise.all([
-      getVehicleLatestKm(veiculoId, expenseId),
+      referenceDate ? Promise.resolve(null) : getVehicleLatestKm(veiculoId, expenseId),
       referenceDate ? getVehicleKmAtDate(veiculoId, referenceDate, expenseId) : Promise.resolve(null),
       getVehicleKmFloorAtDate(veiculoId, referenceDate, expenseId),
     ]).then(([latest, atDate, floor]) => {
       if (cancel) return;
-      const k = atDate || latest;
+      const k = referenceDate ? atDate : latest;
       setLatestKm(k);
       setLastKm(floor);
-      // Sugere o KM do abastecimento do mesmo período da emissão; troca a sugestão se a data mudar
+      // Atualiza apenas sugestões automáticas, preservando o KM digitado ou já salvo.
       const cur = kmAtualRef.current;
       if (k && (!cur || cur === suggestedRef.current)) {
         suggestedRef.current = String(k.km);
         onKmAtualChange(String(k.km));
       }
+    }).catch(() => {
+      if (!cancel) toast.error("Não foi possível buscar o KM sugerido pelos abastecimentos. Confira as leituras antes de informar o KM.");
     });
     return () => { cancel = true; };
   }, [veiculoId, expenseId, referenceDate]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -183,8 +186,9 @@ export function MaintenanceFields({
       {/* KM + Fornecedor */}
       <div className="grid grid-cols-2 gap-4">
         <div>
-          <Label className="text-xs">KM Atual (Odômetro)</Label>
+          <Label htmlFor="maintenance-km" className="text-xs">KM Atual (Odômetro)</Label>
           <Input
+            id="maintenance-km"
             type="number"
             value={kmAtual}
             onChange={e => onKmAtualChange(e.target.value)}
@@ -192,7 +196,7 @@ export function MaintenanceFields({
             className="h-9"
           />
           {kmError && <p className="text-[10px] text-destructive mt-0.5">{kmError}</p>}
-          {latestKm && !kmError && (
+          {latestKm && (
             <p className="text-[10px] text-muted-foreground mt-0.5">Sugerido: {describeLatestKm(latestKm)}</p>
           )}
         </div>
