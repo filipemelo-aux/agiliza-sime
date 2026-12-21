@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/lib/notice";
 import { maskCurrency, unmaskCurrency, maskSentence } from "@/lib/masks";
+import { fuelingKmBounds } from "@/lib/fleet/fuelingKmBounds";
 import { formatDateBR, getLocalDateISO } from "@/lib/date";
 import { PersonSearchInput } from "@/components/freight/PersonSearchInput";
 import { PersonCreateDialog } from "@/components/PersonEditDialog";
@@ -179,21 +180,14 @@ export function FuelingFormDialog({ open, onOpenChange, empresaId, userId, fueli
     const others = (allFuel || []).filter((f: any) => f.id !== fueling?.id);
     const newDate = new Date(dataAbastecimento).getTime();
 
-    // Previous entry: latest with date <= newDate
-    const prevEntry = [...others]
-      .filter((f: any) => new Date(f.data_abastecimento).getTime() <= newDate)
-      .pop();
-    // Next entry: earliest with date > newDate (or same date but inserted later logically)
-    const nextEntry = others.find((f: any) => new Date(f.data_abastecimento).getTime() > newDate);
+    // Limites vêm só de outras datas: abastecimentos do mesmo dia não se bloqueiam entre si.
+    const { prev: prevEntry, next: nextEntry } = fuelingKmBounds(others as any[], dataAbastecimento);
 
     if (prevEntry && prevEntry.km_atual != null) {
       const prevKm = Number(prevEntry.km_atual);
       if (kmNum < prevKm) {
-        const prevDescription = prevEntry.data_abastecimento === dataAbastecimento
-          ? `do outro abastecimento desta mesma data (${formatDateBR(prevEntry.data_abastecimento)})`
-          : `do abastecimento anterior em ${formatDateBR(prevEntry.data_abastecimento)}`;
         return toast.error(
-          `O KM (${kmNum.toLocaleString("pt-BR")}) não pode ser menor que o KM ${prevDescription} (${prevKm.toLocaleString("pt-BR")} km).`
+          `O KM (${kmNum.toLocaleString("pt-BR")}) não pode ser menor que o KM do abastecimento anterior em ${formatDateBR(prevEntry.data_abastecimento)} (${prevKm.toLocaleString("pt-BR")} km).`
         );
       }
     }

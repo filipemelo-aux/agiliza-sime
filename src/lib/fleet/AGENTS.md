@@ -14,3 +14,4 @@
 - CRLV state selection comes from the canonical owner's address (unique legacy owner fallback), never a previous debt consultation; all Brazilian states are selectable, but unsupported CRLV services are explicitly blocked.
 
 - Detran presentation uses detranTexto on copies of saved/live responses and print text, repairing misdecoded UTF-8 without rewriting source records or URLs.
+- Fueling KM validation uses `fuelingKmBounds`: only readings from other dates bound a fueling; same-day fuelings have no known order and never block each other.
