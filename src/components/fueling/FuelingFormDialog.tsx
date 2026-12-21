@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/lib/notice";
 import { maskCurrency, unmaskCurrency, maskSentence } from "@/lib/masks";
-import { getLocalDateISO } from "@/lib/date";
+import { formatDateBR, getLocalDateISO } from "@/lib/date";
 import { PersonSearchInput } from "@/components/freight/PersonSearchInput";
 import { PersonCreateDialog } from "@/components/PersonEditDialog";
 import { UserPlus } from "lucide-react";
@@ -189,8 +189,11 @@ export function FuelingFormDialog({ open, onOpenChange, empresaId, userId, fueli
     if (prevEntry && prevEntry.km_atual != null) {
       const prevKm = Number(prevEntry.km_atual);
       if (kmNum < prevKm) {
+        const prevDescription = prevEntry.data_abastecimento === dataAbastecimento
+          ? `do outro abastecimento desta mesma data (${formatDateBR(prevEntry.data_abastecimento)})`
+          : `do abastecimento anterior em ${formatDateBR(prevEntry.data_abastecimento)}`;
         return toast.error(
-          `O KM (${kmNum.toLocaleString("pt-BR")}) não pode ser menor que o KM do abastecimento anterior em ${new Date(prevEntry.data_abastecimento).toLocaleDateString("pt-BR")} (${prevKm.toLocaleString("pt-BR")} km).`
+          `O KM (${kmNum.toLocaleString("pt-BR")}) não pode ser menor que o KM ${prevDescription} (${prevKm.toLocaleString("pt-BR")} km).`
         );
       }
     }
@@ -199,7 +202,7 @@ export function FuelingFormDialog({ open, onOpenChange, empresaId, userId, fueli
       const nextKm = Number(nextEntry.km_atual);
       if (kmNum > nextKm) {
         return toast.error(
-          `O KM (${kmNum.toLocaleString("pt-BR")}) não pode ser maior que o KM do próximo abastecimento em ${new Date(nextEntry.data_abastecimento).toLocaleDateString("pt-BR")} (${nextKm.toLocaleString("pt-BR")} km).`
+          `O KM (${kmNum.toLocaleString("pt-BR")}) não pode ser maior que o KM do próximo abastecimento em ${formatDateBR(nextEntry.data_abastecimento)} (${nextKm.toLocaleString("pt-BR")} km).`
         );
       }
     }
