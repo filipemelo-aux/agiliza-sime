@@ -41,6 +41,7 @@ import { DuplicateExpenseDialog } from "./DuplicateExpenseDialog";
 import { findDuplicateExpenses, type DuplicateMatch } from "@/lib/expenseDuplicates";
 import { runSingleFlight } from "@/lib/singleFlight";
 import { type ExpenseComposition, expenseCompositionTotal, sumExpenseItems, compositionFromAccountCode } from "@/lib/expenseComposition";
+import { expenseAccountVehicleError, expenseAccountVehicleHint } from "@/lib/expenseVehicleAccountRules";
 
 const CENTRO_CUSTO_OPTIONS = [
   { value: "frota_propria", label: "Frota Própria" },
@@ -241,7 +242,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
   const [proximaManutencaoKm, setProximaManutencaoKm] = useState("");
   const [dataProximaManutencao, setDataProximaManutencao] = useState("");
   const [itensManutencao, setItensManutencao] = useState<MaintenanceItem[]>([]);
-  const [fleetVehicles, setFleetVehicles] = useState<Array<{ id: string; plate: string; brand: string | null; model: string | null }>>([]);
+  const [fleetVehicles, setFleetVehicles] = useState<Array<{ id: string; plate: string; brand: string | null; model: string | null; unit_category?: string | null; vehicle_type?: string | null }>>([]);
 
   // NFSe / Ordem de Serviço linked to maintenance
   const [hasNfse, setHasNfse] = useState(false);
@@ -823,6 +824,17 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
   const rateioRows = rateioPorItem ? rateioFromItens(itensNota, valorRateavel) : rateioRowsManual;
   // Com rateio, a manutenção usa o primeiro veículo do rateio como principal
   const mainVeiculoId = rateioAtivo ? (rateioRows.find(r => r.veiculo_id)?.veiculo_id || null) : veiculoId;
+  const expenseVehicleIds = new Set(
+    rateioAtivo
+      ? rateioRows.map(row => row.veiculo_id).filter((id): id is string => !!id)
+      : mainVeiculoId ? [mainVeiculoId] : [],
+  );
+  const expenseVehicles = fleetVehicles.filter(vehicle => expenseVehicleIds.has(vehicle.id));
+  const accountVehicleError = expenseAccountVehicleError(selectedAccount, expenseVehicles, chartAccounts);
+  const accountVehicleHint = expenseAccountVehicleHint(expenseVehicles);
+  const allowedChartAccounts = despesaChartAccounts.filter(
+    account => !expenseAccountVehicleError(account, expenseVehicles, chartAccounts),
+  );
 
   const abrirRateio = (modo: RateioModo) => {
     setRateioPerguntaAberta(false);
@@ -860,7 +872,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
     if (composition === "servico" && itensManutencao.length > 0 && !descricaoServico.trim()) setDescricaoServico(itensManutencao.map(i => i.descricao).join(", "));
   }, [composition, itensManutencao, descricaoServico]);
 
-  const selectComposition = (mode: ExpenseComposition) => {
+  const selectComposition = (mode: ExpenseComposition, chosenAccount?: ChartAccount) => {
     if (linkedNfseId && mode !== "misto") { toast.error("Esta despesa possui um serviço vinculado. Edite os documentos sem remover o vínculo."); return; }
     if (mode !== composition) setValorTotal("");
     setComposition(mode);
@@ -869,8 +881,8 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
     setManualItemsEnabled(mode === "pecas" || mode === "misto");
     setRateioModo(null); setRateioPerguntaAberta(false); setRateioRows([]);
     if (mode === "servico") setInputMode("manual");
-    if (maintenance && !planoContasId) {
-      const account = despesaChartAccounts.find(a => a.tipo_operacional === "manutencao");
+    if (maintenance && !planoContasId && !chosenAccount) {
+      const account = allowedChartAccounts.find(a => a.tipo_operacional === "manutencao");
       if (account) { setPlanoContasId(account.id); if (account.centro_custo_default) setCentroCusto(account.centro_custo_default); }
     }
     if (mode === "misto" && !nfseFornecedorId) {
@@ -889,7 +901,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
     appliedInitialAccountRef.current = true;
     setPlanoContasId(acc.id);
     if (acc.centro_custo_default) setCentroCusto(acc.centro_custo_default);
-    selectComposition(compositionFromAccountCode(acc.codigo));
+    selectComposition(compositionFromAccountCode(acc.codigo), acc);
     if (initialValues.veiculoId) {
       setVeiculoId(initialValues.veiculoId);
       setVeiculoPlaca(fleetVehicles.find(v => v.id === initialValues.veiculoId)?.plate || "");
@@ -914,6 +926,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
   const saveExpense = async (opts?: { keepOpen?: boolean }): Promise<string | undefined> => {
     if (!empresaSelecionada) return void toast.error("Selecione a Empresa / Unidade");
     if (!planoContasId) return void toast.error("Selecione a conta contábil");
+    if (accountVehicleError) return void toast.error(accountVehicleError);
     if (!descricao.trim()) return void toast.error("Informe a descrição");
     if (!valorTotal || Number(valorTotal) <= 0) return void toast.error("Informe o valor");
     if (!centroCusto) return void toast.error("Selecione o centro de custo");
@@ -1474,11 +1487,26 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
                     if (acc?.centro_custo_default) setCentroCusto(acc.centro_custo_default);
                     if (!linkedNfseId) {
                       const mode = compositionFromAccountCode(acc?.codigo);
-                      if (mode !== composition) selectComposition(mode);
+                      if (mode !== composition) selectComposition(mode, acc);
                     }
                   }}
-                  options={despesaChartAccounts}
+                  options={allowedChartAccounts}
+                  onCreated={(option) => {
+                    const created: ChartAccount = {
+                      ...option,
+                      tipo: option.tipo || "despesa",
+                      conta_pai_id: option.conta_pai_id ?? null,
+                    };
+                    setChartAccounts(previous => previous.some(account => account.id === created.id)
+                      ? previous
+                      : [...previous, created]);
+                  }}
                 />
+                {accountVehicleHint && (
+                  <p className={`mt-1.5 text-[11px] leading-relaxed ${accountVehicleError ? "text-destructive" : "text-muted-foreground"}`}>
+                    {accountVehicleError || accountVehicleHint}
+                  </p>
+                )}
 
               </div>
               <EmpresaSelect value={empresaSelecionada} onChange={setEmpresaSelecionada} />
