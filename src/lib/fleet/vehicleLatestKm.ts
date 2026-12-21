@@ -63,6 +63,31 @@ export async function getVehicleKmAtDate(veiculoId: string, refDate: string, exc
   return pickLatestKm(null, m as any);
 }
 
+/** Piso do KM na data informada: último abastecimento até a data; sem abastecimento, última manutenção até a data.
+ * Leituras posteriores à data nunca bloqueiam um lançamento retroativo. */
+export function pickKmFloor(fueling: FuelRow | null, maintenance: { km_atual: number | string | null; data_emissao: string | null } | null): LatestKm | null {
+  return pickLatestKm(fueling, null) || pickLatestKm(null, maintenance);
+}
+
+export async function getVehicleKmFloorAtDate(veiculoId: string, refDate?: string | null, excludeExpenseId?: string | null): Promise<LatestKm | null> {
+  const day = (refDate || new Date().toISOString()).slice(0, 10);
+  const { data: f } = await supabase.from("fuelings").select("km_atual, data_abastecimento")
+    .eq("veiculo_id", veiculoId).gt("km_atual", 0).is("deleted_at", null)
+    .lte("data_abastecimento", `${day}T23:59:59`)
+    .order("data_abastecimento", { ascending: false }).order("km_atual", { ascending: false }).limit(1).maybeSingle();
+  if (f) return pickKmFloor(f as any, null);
+  const { data: m } = await supabase.from("expenses").select("km_atual, data_emissao")
+    .eq("veiculo_id", veiculoId).gt("km_atual", 0).is("deleted_at", null)
+    .lte("data_emissao", day)
+    .neq("id", excludeExpenseId || "00000000-0000-0000-0000-000000000000")
+    .order("data_emissao", { ascending: false }).order("km_atual", { ascending: false }).limit(1).maybeSingle();
+  return pickKmFloor(null, m as any);
+}
+
+export function kmFloorMessage(k: LatestKm): string {
+  return `KM não pode ser menor que o registrado até a data — ${describeLatestKm(k)}`;
+}
+
 export function describeLatestKm(k: LatestKm): string {
   const d = k.data ? k.data.slice(0, 10).split("-").reverse().join("/") : "";
   return `${k.km.toLocaleString("pt-BR")} km — ${k.origem === "abastecimento" ? "abastecimento" : "registro de manutenção"}${d ? ` (${d})` : ""}`;

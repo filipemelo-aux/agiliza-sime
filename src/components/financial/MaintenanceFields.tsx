@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { VehicleSelectGroups } from "@/components/fleet/VehicleSelectGroups";
-import { getVehicleLatestKm, getVehicleKmAtDate, describeLatestKm, type LatestKm } from "@/lib/fleet/vehicleLatestKm";
+import { getVehicleLatestKm, getVehicleKmAtDate, getVehicleKmFloorAtDate, describeLatestKm, kmFloorMessage, type LatestKm } from "@/lib/fleet/vehicleLatestKm";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -75,7 +75,7 @@ export function MaintenanceFields({
   referenceDate,
 }: Props) {
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
-  const [lastKm, setLastKm] = useState<number | null>(null);
+  const [lastKm, setLastKm] = useState<LatestKm | null>(null);
   const [kmError, setKmError] = useState("");
   const [latestKm, setLatestKm] = useState<LatestKm | null>(null);
   const kmAtualRef = useRef(kmAtual);
@@ -99,11 +99,12 @@ export function MaintenanceFields({
     Promise.all([
       getVehicleLatestKm(veiculoId, expenseId),
       referenceDate ? getVehicleKmAtDate(veiculoId, referenceDate, expenseId) : Promise.resolve(null),
-    ]).then(([latest, atDate]) => {
+      getVehicleKmFloorAtDate(veiculoId, referenceDate, expenseId),
+    ]).then(([latest, atDate, floor]) => {
       if (cancel) return;
       const k = atDate || latest;
       setLatestKm(k);
-      setLastKm(latest?.origem === "manutencao" ? latest.km : null);
+      setLastKm(floor);
       // Sugere o KM do abastecimento do mesmo período da emissão; troca a sugestão se a data mudar
       const cur = kmAtualRef.current;
       if (k && (!cur || cur === suggestedRef.current)) {
@@ -116,8 +117,8 @@ export function MaintenanceFields({
 
   useEffect(() => {
     if (!kmAtual || lastKm === null) { setKmError(""); return; }
-    if (Number(kmAtual) < lastKm) {
-      setKmError(`KM não pode ser menor que o último registrado (${lastKm.toLocaleString("pt-BR")} km)`);
+    if (Number(kmAtual) > 0 && Number(kmAtual) < lastKm.km) {
+      setKmError(kmFloorMessage(lastKm));
     } else {
       setKmError("");
     }

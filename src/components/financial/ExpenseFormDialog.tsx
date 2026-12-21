@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { VehicleSelectGroups } from "@/components/fleet/VehicleSelectGroups";
 import { supabase } from "@/integrations/supabase/client";
+import { getVehicleKmFloorAtDate, kmFloorMessage } from "@/lib/fleet/vehicleLatestKm";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -235,7 +236,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
   const [kmAtual, setKmAtual] = useState("");
   const [descricaoServico, setDescricaoServico] = useState("");
   const [fornecedorMecanica, setFornecedorMecanica] = useState("");
-  const [tipoServico, setTipoServico] = useState("interno");
+  const [tipoServico, setTipoServico] = useState("");
   const [tempoParado, setTempoParado] = useState("");
   const [proximaManutencaoKm, setProximaManutencaoKm] = useState("");
   const [dataProximaManutencao, setDataProximaManutencao] = useState("");
@@ -396,6 +397,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
       });
       setTipoManutencao(expense.tipo_manutencao || "corretiva");
       setKmAtual(expense.km_atual ? String(expense.km_atual) : "");
+      setTipoServico("interno");
       setFornecedorMecanica(expense.fornecedor_mecanica || "");
       setTempoParado(expense.tempo_parado || "");
       setProximaManutencaoKm(expense.proxima_manutencao_km ? String(expense.proxima_manutencao_km) : "");
@@ -652,7 +654,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
     setComposition("geral"); setLinkedNfseId(null); setLinkedServicePaid(false);
     setPartsServiceLink(null); setServiceDialogOpen(false);
     setManualItemsEnabled(!!stockEntry); setNewItemDesc(""); setNewItemQtd("1"); setNewItemValor("");
-    setVeiculoId(null); setRateioModo(null); setRateioPerguntaAberta(false); setRateioRows([]); setTipoManutencao("corretiva"); setKmAtual(""); setDescricaoServico(""); setFornecedorMecanica(""); setTipoServico("interno"); setIsManutencao(false);
+    setVeiculoId(null); setRateioModo(null); setRateioPerguntaAberta(false); setRateioRows([]); setTipoManutencao("corretiva"); setKmAtual(""); setDescricaoServico(""); setFornecedorMecanica(""); setTipoServico(""); setIsManutencao(false);
     setTempoParado(""); setProximaManutencaoKm(""); setDataProximaManutencao(""); setItensManutencao([]);
     setHasNfse(false); setNfseNumero(""); setNfseItens([]); setNfseNewDesc(""); setNfseNewQtd("1"); setNfseNewValor(""); setNfseDataEmissao("");
     setNfseDataVencimento(""); setNfseFormaPagamento(""); setNfseFornecedorNome(""); setNfseFornecedorId(null);
@@ -944,21 +946,12 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
         );
       }
 
-      // Validate odometer is greater than last recorded KM
-      const { data: lastKmData } = await supabase
-        .from("expenses")
-        .select("km_atual")
-        .eq("veiculo_id", mainVeiculoId)
-        .not("km_atual", "is", null)
-        .is("deleted_at", null)
-        .neq("id", expense?.id || autoSavedId || "00000000-0000-0000-0000-000000000000")
-        .order("km_atual", { ascending: false })
-        .limit(1)
-        .maybeSingle();
+      if (!tipoServico) return void toast.error("Selecione o tipo do serviço");
 
-      const lastKm = lastKmData?.km_atual ? Number(lastKmData.km_atual) : null;
-      if (kmAtual && Number(kmAtual) > 0 && lastKm !== null && Number(kmAtual) < lastKm) {
-        return void toast.error(`KM não pode ser menor que o último registrado (${lastKm.toLocaleString("pt-BR")} km)`);
+      // O KM não pode ficar abaixo da leitura registrada até a data da despesa
+      const kmFloor = await getVehicleKmFloorAtDate(mainVeiculoId, dataEmissao, expense?.id || autoSavedId);
+      if (kmAtual && Number(kmAtual) > 0 && kmFloor && Number(kmAtual) < kmFloor.km) {
+        return void toast.error(kmFloorMessage(kmFloor));
       }
     }
 
