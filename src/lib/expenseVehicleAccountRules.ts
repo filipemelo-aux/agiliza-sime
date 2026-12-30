@@ -72,5 +72,5 @@ export function expenseAccountVehicleHint(vehicles: ExpenseAccountRuleVehicle[])
 
 /** Conta padrão de serviço de manutenção conforme a frota da placa. */
 export function maintenanceServiceAccountCode(vehicle: ExpenseAccountRuleVehicle | null | undefined) {
-  return vehicle && isLightVehicle(vehicle) ? "2.1.2.07" : "2.1.1.03.02";
+  return vehicle && isLightVehicle(vehicle) ? "2.1.2.03.02" : "2.1.1.03.02";
 }

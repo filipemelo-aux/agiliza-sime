@@ -21,12 +21,12 @@ describe("Composição de despesas", () => {
 });
 import { compositionFromAccountCode } from "./expenseComposition";
 describe("compositionFromAccountCode", () => {
-  it("peças: 2.1.1.03.01 e 2.1.2.06", () => {
+  it("peças: 2.1.1.03.01 e 2.1.2.03.01", () => {
     expect(compositionFromAccountCode("2.1.1.03.01")).toBe("pecas");
-    expect(compositionFromAccountCode("2.1.2.06")).toBe("pecas");
+    expect(compositionFromAccountCode("2.1.2.03.01")).toBe("pecas");
   });
-  it("serviço: 2.1.1.03.02 a 06 e 2.1.2.07", () => {
-    for (const c of ["2.1.1.03.02", "2.1.1.03.03", "2.1.1.03.04", "2.1.1.03.05", "2.1.1.03.06", "2.1.2.07"]) expect(compositionFromAccountCode(c)).toBe("servico");
+  it("serviço: 2.1.1.03.02 a 06 e 2.1.2.03.02", () => {
+    for (const c of ["2.1.1.03.02", "2.1.1.03.03", "2.1.1.03.04", "2.1.1.03.05", "2.1.1.03.06", "2.1.2.03.02"]) expect(compositionFromAccountCode(c)).toBe("servico");
   });
   it("demais contas: geral", () => {
     expect(compositionFromAccountCode("2.1.1.01.01")).toBe("geral");

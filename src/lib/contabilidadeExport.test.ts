@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { accountingPayableEntries, competenciaRange, payableStatus, payableBalance, normalizeCst, groupCtesByAgenciaCst, includesAccountingAccount, isExpenseAccount, accountingAgency, accountingCteServiceType, splitAccountingContracts } from "./contabilidadeExport";
+import { accountingPayableEntries, competenciaRange, payableStatus, payableBalance, normalizeCst, groupCtesByAgenciaCst, accountingExpenseKind, includesAccountingAccount, isExpenseAccount, accountingAgency, accountingCteServiceType, splitAccountingContracts } from "./contabilidadeExport";
 
 describe("contabilidadeExport", () => {
   it("estorno negativo não amortiza duas vezes a mesma conta", () => {
@@ -87,5 +87,13 @@ describe("contabilidadeExport", () => {
     expect(isExpenseAccount("receita")).toBe(false);
     expect(isExpenseAccount(null)).toBe(false);
     expect(isExpenseAccount(undefined)).toBe(false);
+  });
+});
+
+describe("tipo da despesa no fechamento", () => {
+  it("classifica combustível e manutenção nas duas frotas", () => {
+    for (const c of ["2.1.1.01.01", "2.1.2.01.01", "2.1.2.01.02"]) expect(accountingExpenseKind(c)).toBe("Combustível");
+    for (const c of ["2.1.1.03.02", "2.1.2.03.01", "2.1.2.03.02"]) expect(accountingExpenseKind(c)).toBe("Manutenção");
+    expect(accountingExpenseKind("2.1.2.05.01")).toBe("Genérica");
   });
 });

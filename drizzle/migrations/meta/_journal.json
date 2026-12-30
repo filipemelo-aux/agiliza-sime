@@ -561,6 +561,13 @@
       "when": 1798638059221,
       "tag": "0079_renumber_fleet_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1798638279016,
+      "tag": "0080_light_fleet_account_subgroups",
+      "breakpoints": true
     }
   ]
 }

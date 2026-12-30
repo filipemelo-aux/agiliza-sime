@@ -135,3 +135,4 @@
 - [x] Reclassificar as despesas antigas para a conta equivalente da frota: 46 de 47 feitas.
 - [x] Gasolina para lavar motor (RSC6E66, R$ 29,40) reclassificada para 2.1.3.05, por escolha do usuário.
 - [x] Renumerar o plano de contas da frota: 2.1.1 Frota Pesada, 2.1.2 Frota Utilitários, 2.1.3 Frota Terceiros, filhas acompanhando; árvore, bloqueio de placa e contas automáticas conferidos. Depende de publicar para o sistema em uso acompanhar os números novos.
+- [x] Frota Utilitários com os mesmos cinco subgrupos da Frota Pesada (2.1.2.01 a 2.1.2.05) e contas renumeradas; bloqueios e contas automáticas conferidos. Depende de publicar.
