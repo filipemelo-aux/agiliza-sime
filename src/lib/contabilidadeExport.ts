@@ -13,13 +13,12 @@ export function isExpenseAccount(tipo: string | null | undefined) {
 }
 
 const FUEL_CODES = ["2.1.1.01.01", "2.1.1.01.02", "2.1.2.01.01", "2.1.2.01.02"];
-const MAINTENANCE_GROUPS = ["2.1.1.03.", "2.1.2.03."];
 
-/** Classifies an expense account as Combustível, Manutenção (parts/services) or Genérica by its code. */
-export function accountingExpenseKind(codigo: string | null | undefined) {
+/** Combustível comes from the code; Manutenção only from the account's tipo_operacional flag. */
+export function accountingExpenseKind(codigo: string | null | undefined, tipoOperacional?: string | null) {
   const c = String(codigo ?? "").trim();
   if (FUEL_CODES.includes(c)) return "Combustível";
-  if (MAINTENANCE_GROUPS.some((g) => c.startsWith(g))) return "Manutenção";
+  if (tipoOperacional === "manutencao") return "Manutenção";
   return "Genérica";
 }
 

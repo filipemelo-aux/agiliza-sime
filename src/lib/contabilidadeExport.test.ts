@@ -93,7 +93,8 @@ describe("contabilidadeExport", () => {
 describe("tipo da despesa no fechamento", () => {
   it("classifica combustível e manutenção nas duas frotas", () => {
     for (const c of ["2.1.1.01.01", "2.1.2.01.01", "2.1.2.01.02"]) expect(accountingExpenseKind(c)).toBe("Combustível");
-    for (const c of ["2.1.1.03.02", "2.1.2.03.01", "2.1.2.03.02"]) expect(accountingExpenseKind(c)).toBe("Manutenção");
+    for (const c of ["2.1.1.03.02", "2.1.1.02.01"]) expect(accountingExpenseKind(c, "manutencao")).toBe("Manutenção");
+    expect(accountingExpenseKind("2.1.1.03.05", null)).toBe("Genérica");
     expect(accountingExpenseKind("2.1.2.05.01")).toBe("Genérica");
   });
 });

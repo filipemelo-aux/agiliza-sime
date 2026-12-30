@@ -12,13 +12,22 @@ export function expenseCompositionTotal(mode: ExpenseComposition, parts: number,
   if (mode === "misto") return Math.round((parts + service) * 100) / 100;
   return general;
 }
-const PARTS_ACCOUNTS = ["2.1.1.03.01", "2.1.2.03.01"];
-const SERVICE_ACCOUNTS = ["2.1.1.03.02", "2.1.1.03.03", "2.1.1.03.04", "2.1.1.03.05", "2.1.1.03.06", "2.1.2.03.02"];
 
-/** A conta contábil define o tipo da despesa: peças, serviço (manutenção) ou geral. */
-export function compositionFromAccountCode(code: string | null | undefined): ExpenseComposition {
-  const c = (code || "").trim();
-  if (PARTS_ACCOUNTS.includes(c)) return "pecas";
-  if (SERVICE_ACCOUNTS.includes(c)) return "servico";
-  return "geral";
+/** Contas de peças: só mudam o layout (lista de peças em vez de serviços), nunca se é manutenção. */
+const PARTS_ACCOUNTS = ["2.1.1.03.01", "2.1.2.03.01"];
+
+interface CompositionAccount { codigo?: string | null; tipo_operacional?: string | null; }
+
+/** Só o Comportamento Operacional do plano de contas define se a conta é de manutenção. */
+export function isMaintenanceAccount(account: CompositionAccount | null | undefined) {
+  return account?.tipo_operacional === "manutencao";
+}
+
+/**
+ * Conta sem a marcação de manutenção segue como despesa normal. Com a marcação, usa a lista
+ * de peças quando já há itens de nota (ou a conta é de peças) e a de serviços nos demais casos.
+ */
+export function compositionFromAccount(account: CompositionAccount | null | undefined, hasParts = false): ExpenseComposition {
+  if (!isMaintenanceAccount(account)) return "geral";
+  return hasParts || PARTS_ACCOUNTS.includes((account?.codigo || "").trim()) ? "pecas" : "servico";
 }

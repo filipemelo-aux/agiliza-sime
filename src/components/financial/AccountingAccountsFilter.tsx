@@ -6,7 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { UNCLASSIFIED_ACCOUNT } from "@/lib/contabilidadeExport";
 
-export interface AccountingAccountOption { id: string; codigo: string; nome: string }
+export interface AccountingAccountOption { tipo_operacional?: string | null; id: string; codigo: string; nome: string }
 
 export function AccountingAccountsFilter({ options, value, onChange, disabled }: {
   options: AccountingAccountOption[];

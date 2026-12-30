@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expenseCompositionTotal, sumExpenseItems } from "./expenseComposition";
+import { compositionFromAccount, expenseCompositionTotal, sumExpenseItems } from "./expenseComposition";
 
 describe("Composição de despesas", () => {
   it("só peças soma quantidade vezes valor, sem serviço", () => {
@@ -19,17 +19,21 @@ describe("Composição de despesas", () => {
     expect(sumExpenseItems([{ quantidade: 3, valor_unitario: 0.1 }])).toBe(0.3);
   });
 });
-import { compositionFromAccountCode } from "./expenseComposition";
-describe("compositionFromAccountCode", () => {
-  it("peças: 2.1.1.03.01 e 2.1.2.03.01", () => {
-    expect(compositionFromAccountCode("2.1.1.03.01")).toBe("pecas");
-    expect(compositionFromAccountCode("2.1.2.03.01")).toBe("pecas");
+
+describe("compositionFromAccount", () => {
+  const m = "manutencao";
+  it("qualquer conta marcada como manutenção carrega manutenção, em qualquer código", () => {
+    for (const codigo of ["2.1.1.03.02", "2.1.1.02.01", "2.1.2.03.03", "9.9"]) expect(compositionFromAccount({ codigo, tipo_operacional: m })).toBe("servico");
+    expect(compositionFromAccount({ codigo: "2.1.2.03.01", tipo_operacional: m })).toBe("pecas");
   });
-  it("serviço: 2.1.1.03.02 a 06 e 2.1.2.03.02", () => {
-    for (const c of ["2.1.1.03.02", "2.1.1.03.03", "2.1.1.03.04", "2.1.1.03.05", "2.1.1.03.06", "2.1.2.03.02"]) expect(compositionFromAccountCode(c)).toBe("servico");
+  it("sem a marcação a despesa segue normal, mesmo no grupo de manutenção ou com itens", () => {
+    for (const codigo of ["2.1.1.03.01", "2.1.1.03.05", "2.1.2.03.01"]) {
+      expect(compositionFromAccount({ codigo, tipo_operacional: null })).toBe("geral");
+      expect(compositionFromAccount({ codigo, tipo_operacional: "combustivel" }, true)).toBe("geral");
+    }
+    expect(compositionFromAccount(null)).toBe("geral");
   });
-  it("demais contas: geral", () => {
-    expect(compositionFromAccountCode("2.1.1.01.01")).toBe("geral");
-    expect(compositionFromAccountCode("2.1.1.03.07")).toBe("geral");
+  it("conta marcada com itens de nota importados mantém a lista de peças", () => {
+    expect(compositionFromAccount({ codigo: "2.1.1.02.01", tipo_operacional: m }, true)).toBe("pecas");
   });
 });

@@ -40,7 +40,7 @@ import { EmpresaSelect } from "./EmpresaControls";
 import { DuplicateExpenseDialog } from "./DuplicateExpenseDialog";
 import { findDuplicateExpenses, type DuplicateMatch } from "@/lib/expenseDuplicates";
 import { runSingleFlight } from "@/lib/singleFlight";
-import { type ExpenseComposition, expenseCompositionTotal, sumExpenseItems, compositionFromAccountCode } from "@/lib/expenseComposition";
+import { type ExpenseComposition, expenseCompositionTotal, sumExpenseItems, compositionFromAccount, isMaintenanceAccount } from "@/lib/expenseComposition";
 import { expenseAccountVehicleError, expenseAccountVehicleHint, maintenanceServiceAccountCode } from "@/lib/expenseVehicleAccountRules";
 
 const CENTRO_CUSTO_OPTIONS = [
@@ -305,7 +305,6 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
 
   // Derive maintenance from selected chart account
   const selectedAccount = chartAccounts.find(c => c.id === planoContasId);
-  const isCategoryMaintenance = selectedAccount?.tipo_operacional === "manutencao";
   // Fornecedor informal (borracharia/lavajato): habilita cadastro simplificado e busca por telefone/e-mail.
   const informalSupplier = isInformalSupplierAccount(selectedAccount?.codigo);
 
@@ -380,12 +379,10 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
       setDocumentoImportado(expense.documento_fiscal_importado || false);
       setXmlOriginal(expense.xml_original || null);
       setInputMode(expense.documento_fiscal_importado ? "xml" : "manual");
-      // Determine maintenance from chart account tipo_operacional OR from existing expense data
+      // Só a marcação da conta (Comportamento Operacional) define se a despesa é manutenção
       const expAccount = chartAccounts.find(c => c.id === expense.plano_contas_id);
-      const hasMaintData = !!(expense.tipo_manutencao || expense.km_atual);
-      const accountMode = compositionFromAccountCode(expAccount?.codigo);
-      const loadedMode = accountMode !== "geral" ? accountMode : hasMaintData ? "servico" : "geral";
-      setIsManutencao(loadedMode === "servico");
+      const loadedMode = compositionFromAccount(expAccount);
+      setIsManutencao(loadedMode !== "geral");
       setComposition(loadedMode);
       setHasNfse(false);
       setLinkedNfseId(null);
@@ -463,7 +460,13 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
   const loadItems = async (expenseId: string) => {
     const { data } = await supabase.from("expense_items").select("*").eq("expense_id", expenseId).order("created_at");
     if (data) {
-      if (data.length > 0) setManualItemsEnabled(true);
+      if (data.length > 0) {
+        setManualItemsEnabled(true);
+        // Conta de manutenção com itens de nota gravados abre com a lista de peças, desde que o valor
+        // salvo seja a soma dos itens (a lista de peças recalcula o total)
+        const soma = sumExpenseItems(data.map(d => ({ quantidade: Number(d.quantidade), valor_unitario: Number(d.valor_unitario) })));
+        if (Math.abs(soma - Number(expense?.valor_total || 0)) < 0.01) setComposition(prev => prev === "servico" ? "pecas" : prev);
+      }
       setItensNota(data.map(d => ({
         descricao: d.descricao, quantidade: Number(d.quantidade),
         valor_unitario: Number(d.valor_unitario), valor_total: Number(d.valor_total),
@@ -731,7 +734,8 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
         } else {
           setItensNota(parsed.itens.map(i => ({ ...i, estoque: !!stockEntry })));
         }
-        if (composition === "geral") setComposition("pecas");
+        // Nota importada numa conta de manutenção: mostra as peças. Sem a marcação, segue como despesa normal.
+        setComposition(prev => prev === "servico" ? "pecas" : prev);
         // Auto-enable items display for XML imports (non-maintenance)
         if (parsed.itens.length > 0) {
           setManualItemsEnabled(true);
@@ -818,7 +822,9 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
     setItensNota(prev => prev.filter((_, i) => i !== index));
   };
 
-  const isMaintenanceType = isManutencao;
+  // Compra só para o estoque não pertence a um veículo, então não gera manutenção
+  const somenteEstoque = composition === "pecas" && (itensNota.length > 0 ? itensNota.every(i => i.estoque) : !!stockEntry);
+  const isMaintenanceType = isManutencao && !somenteEstoque;
   // Rateio: um modo por vez — "valor" (distribuição manual) ou "item" (cada peça com seu veículo)
   const rateioAtivo = rateioModo !== null;
   const rateioPorItem = rateioModo === "item" && composition !== "servico";
@@ -894,20 +900,21 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
   }, [autoSumActive, composition, maintItemsSum, notaItemsSum]);
 
   useEffect(() => {
-    if (composition === "servico" && itensManutencao.length > 0 && !descricaoServico.trim()) setDescricaoServico(itensManutencao.map(i => i.descricao).join(", "));
-  }, [composition, itensManutencao, descricaoServico]);
+    const itens = composition === "servico" ? itensManutencao : composition === "pecas" ? itensNota.filter(i => !i.estoque) : [];
+    if (itens.length > 0 && !descricaoServico.trim()) setDescricaoServico(itens.map(i => i.descricao).join(", "));
+  }, [composition, itensManutencao, itensNota, descricaoServico]);
 
   const selectComposition = (mode: ExpenseComposition, chosenAccount?: ChartAccount) => {
     if (linkedNfseId && mode !== "misto") { toast.error("Esta despesa possui um serviço vinculado. Edite os documentos sem remover o vínculo."); return; }
     if (mode !== composition) setValorTotal("");
     setComposition(mode);
-    const maintenance = mode === "servico" || mode === "misto";
+    const maintenance = mode !== "geral";
     setIsManutencao(maintenance); setHasNfse(mode === "misto");
-    setManualItemsEnabled(mode === "pecas" || mode === "misto");
+    setManualItemsEnabled(mode === "pecas" || mode === "misto" || itensNota.length > 0 || !!stockEntry);
     setRateioModo(null); setRateioPerguntaAberta(false); setRateioRows([]);
     if (mode === "servico") setInputMode("manual");
     if (maintenance && !planoContasId && !chosenAccount) {
-      const account = allowedChartAccounts.find(a => a.tipo_operacional === "manutencao");
+      const account = allowedChartAccounts.find(isMaintenanceAccount);
       if (account) { setPlanoContasId(account.id); if (account.centro_custo_default) setCentroCusto(account.centro_custo_default); }
     }
     if (mode === "misto" && !nfseFornecedorId) {
@@ -926,7 +933,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
     appliedInitialAccountRef.current = true;
     setPlanoContasId(acc.id);
     if (acc.centro_custo_default) setCentroCusto(acc.centro_custo_default);
-    selectComposition(compositionFromAccountCode(acc.codigo), acc);
+    selectComposition(compositionFromAccount(acc, itensNota.length > 0), acc);
     if (initialValues.veiculoId) {
       setVeiculoId(initialValues.veiculoId);
       setVeiculoPlaca(fleetVehicles.find(v => v.id === initialValues.veiculoId)?.plate || "");
@@ -1032,6 +1039,23 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
       }
     }
 
+    // Dados de manutenção já gravados numa conta sem a marcação são preservados enquanto a conta não mudar
+    const preservaManutencao = !!expense && !isManutencao && expense.plano_contas_id === planoContasId && (!!expense.tipo_manutencao || (expense as { tipo_despesa?: string }).tipo_despesa === "manutencao");
+    let removerManutencoes = false;
+    if (expense?.id && !isMaintenanceType && !preservaManutencao) {
+      const { data: registros, error: regErr } = await supabase.from("maintenances").select("id").eq("expense_id", expense.id);
+      if (regErr) return void toast.error("Não foi possível conferir o histórico de manutenções: " + regErr.message);
+      if (registros?.length) {
+        const ok = await confirm({
+          title: "Despesa deixa de ser manutenção",
+          description: "Com esta alteração a despesa segue como despesa normal. O registro dela no histórico de manutenções do veículo será removido para o custo não contar duas vezes. Deseja continuar?",
+          confirmLabel: "Continuar", cancelLabel: "Voltar",
+        });
+        if (!ok) return;
+        removerManutencoes = true;
+      }
+    }
+
     // Derive tipo_despesa from account for backward compatibility
     const derivedTipoDespesa = isMaintenanceType ? "manutencao"
       : selectedAccount?.tipo_operacional === "combustivel" ? "combustivel"
@@ -1068,6 +1092,10 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
       tempo_parado: isMaintenanceType ? (tempoParado.trim() || null) : null,
       proxima_manutencao_km: isMaintenanceType && proximaManutencaoKm ? Number(proximaManutencaoKm) : null,
     };
+
+    if (preservaManutencao) {
+      for (const campo of ["tipo_despesa", "tipo_manutencao", "km_atual", "fornecedor_mecanica", "tempo_parado", "proxima_manutencao_km"]) delete payload[campo];
+    }
 
     let expenseId = expense?.id || autoSavedId || undefined;
 
@@ -1200,7 +1228,13 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
       }
     }
 
-    const operationalItems = composition === "misto" ? itensNota : itensManutencao;
+    if (expenseId && removerManutencoes) {
+      const { error: delErr } = await supabase.from("maintenances").delete().eq("expense_id", expenseId);
+      if (delErr) toast.warning("Despesa salva, mas o registro no histórico de manutenções não foi removido: " + delErr.message);
+    }
+
+    // Peças destinadas ao estoque ficam fora da manutenção do veículo
+    const operationalItems = composition === "misto" ? itensNota : composition === "pecas" ? itensNota.filter(i => !i.estoque) : itensManutencao;
     if (expenseId && isMaintenanceType && operationalItems.length > 0) {
       await supabase.from("expense_maintenance_items" as any).delete().eq("expense_id", expenseId);
       await supabase.from("expense_maintenance_items" as any).insert(operationalItems.map(item => ({
@@ -1212,7 +1246,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
     // Auto-create/update maintenance record
     if (expenseId && isMaintenanceType && mainVeiculoId) {
       // Aggregate total: parts (NFe) + services (NFSe)
-      const custoTotal = combinedTotal;
+      const custoTotal = composition === "pecas" ? Math.round((combinedTotal - valorEstoqueItens) * 100) / 100 : combinedTotal;
       // Use NFSe date as maintenance date when available, otherwise use emission date
       const dataManutencao = hasNfse && nfseDataEmissao ? nfseDataEmissao : dataEmissao;
       // Build description combining parts and services
@@ -1448,11 +1482,10 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
           {planoContasId && composition !== "geral" && (
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               {composition === "servico" ? <Wrench className="h-3.5 w-3.5" /> : <Package className="h-3.5 w-3.5" />}
-              Tipo definido pela conta contábil: <strong className="text-foreground">{composition === "servico" ? "Serviço (manutenção)" : composition === "pecas" ? "Peças" : "Peças e serviço"}</strong>
+              Conta marcada como manutenção: <strong className="text-foreground">{composition === "servico" ? "Serviço" : composition === "pecas" ? "Peças" : "Peças e serviço"}</strong>
             </div>
           )}
           {/* Input mode selector */}
-          {composition !== "servico" && <>
           <div className="flex gap-2">
             <Button
               variant={inputMode === "manual" ? "default" : "outline"}
@@ -1494,8 +1527,6 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
             </div>
           )}
 
-          </>}
-
           {/* ═══ 1. Identificação ═══ */}
           {/* ── Conta Contábil (Plano de Contas) ── */}
           <div className="space-y-1.5">
@@ -1512,7 +1543,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
                     const acc = chartAccounts.find(c => c.id === id);
                     if (acc?.centro_custo_default) setCentroCusto(acc.centro_custo_default);
                     if (!linkedNfseId) {
-                      const mode = compositionFromAccountCode(acc?.codigo);
+                      const mode = compositionFromAccount(acc, itensNota.length > 0);
                       if (mode !== composition) selectComposition(mode, acc);
                     }
                   }}
@@ -1618,7 +1649,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
           )}
 
           {/* ═══ 2. Composição do valor ═══ */}
-          {composition === "pecas" && (!rateioAtivo ? <div>
+          {composition === "pecas" && !isMaintenanceType && (!rateioAtivo ? <div>
             <Label className="text-xs">Veículo de destino *</Label>
             <Select value={veiculoId || ""} onValueChange={(id) => { setVeiculoId(id); setVeiculoPlaca(fleetVehicles.find(v => v.id === id)?.plate || ""); }}>
               <SelectTrigger className="h-9"><SelectValue placeholder="Selecione o veículo" /></SelectTrigger>
@@ -1802,7 +1833,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
                   setItensManutencao(items);
                 }}
                 onTotalChange={() => {}}
-                hideItems={composition === "misto"}
+                hideItems={composition !== "servico"}
                 serviceItems
                 expenseId={expense?.id || autoSavedId}
                 referenceDate={dataEmissao}

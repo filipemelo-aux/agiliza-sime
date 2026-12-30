@@ -47,7 +47,7 @@ export default function ContabilidadeFechamento() {
     if (authLoading || !user) return;
     let alive = true;
     setAccountsReady(false); setBlob(null); setSelectedAccounts(null);
-    fetchAllRows<AccountingAccountOption & { tipo: string | null }>((a, b) => sb.from("chart_of_accounts").select("id, codigo, nome, tipo").eq("tipo", "despesa").order("codigo").order("id").range(a, b))
+    fetchAllRows<AccountingAccountOption & { tipo: string | null; tipo_operacional: string | null }>((a, b) => sb.from("chart_of_accounts").select("id, codigo, nome, tipo, tipo_operacional").eq("tipo", "despesa").order("codigo").order("id").range(a, b))
       .then(({ data }) => { if (alive) { setAccounts((data || []).filter((x) => isExpenseAccount(x.tipo))); setAccountsReady(true); } })
       .catch((e) => { if (alive) toast.error("Falha ao carregar planos de contas", { description: e.message }); });
     return () => { alive = false; };
@@ -79,8 +79,8 @@ export default function ContabilidadeFechamento() {
       for (const e of exps) {
         if (!includesAccountingAccount(e.plano_contas_id, selectedAccounts)) continue;
         const entries = accountingPayableEntries(e, byExp.get(e.id) || [], paymentsByExp.get(e.id) || [], ym, today);
-        const codigo = plano.find((x: any) => x.id === e.plano_contas_id)?.codigo;
-        const base = (l: { parcela: string; venc: string; total: number }, pagamento?: string) => ({ Agência: agencia(e.empresa_id), Favorecido: e.favorecido_nome, "CNPJ/CPF": e.fornecedor_cnpj, Descrição: e.descricao, "Conta contábil": conta(e.plano_contas_id), "Tipo de conta": accountingExpenseKind(codigo), "Centro de custo": e.centro_custo, Parcela: l.parcela, Emissão: br(e.data_emissao), Vencimento: br(l.venc), ...(pagamento !== undefined ? { "Data pagamento": pagamento } : {}), Valor: l.total });
+        const planoConta = plano.find((x: any) => x.id === e.plano_contas_id);
+        const base = (l: { parcela: string; venc: string; total: number }, pagamento?: string) => ({ Agência: agencia(e.empresa_id), Favorecido: e.favorecido_nome, "CNPJ/CPF": e.fornecedor_cnpj, Descrição: e.descricao, "Conta contábil": conta(e.plano_contas_id), "Tipo de conta": accountingExpenseKind(planoConta?.codigo, planoConta?.tipo_operacional), "Centro de custo": e.centro_custo, Parcela: l.parcela, Emissão: br(e.data_emissao), Vencimento: br(l.venc), ...(pagamento !== undefined ? { "Data pagamento": pagamento } : {}), Valor: l.total });
         for (const l of entries.atrasadas) abertas.push({ ...base(l), Pago: l.pago, "Saldo a pagar": payableBalance(l.total, l.pago), Status: "Atrasado" });
         for (const l of entries.pagas) pagas.push({ ...base(l, br(l.data)), "Valor pago": l.pago, Juros: l.juros, Desconto: l.desconto });
       }
