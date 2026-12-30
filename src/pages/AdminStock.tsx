@@ -207,7 +207,7 @@ export default function AdminStock() {
 
       {expenseOpen && (
         <ExpenseFormDialog open={expenseOpen} onOpenChange={setExpenseOpen} empresaId="" chartAccounts={[]} stockEntry
-          initialValues={{ planoContasCodigo: "2.1.3.01" }} onSaved={() => refresh()} />
+          initialValues={{ planoContasCodigo: "2.1.1.03.01" }} onSaved={() => refresh()} />
       )}
 
       <StockMovementDialog open={!!movMode} onOpenChange={(o) => !o && setMovMode(null)} mode={movMode || "entrada"}

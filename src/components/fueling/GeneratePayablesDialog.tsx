@@ -59,7 +59,7 @@ export function GeneratePayablesDialog({ open, onOpenChange, selectedFuelings, e
       const vehById = new Map((vehs || []).map(v => [v.id, v]));
       const isLight = (f: Fueling) => { const v = vehById.get(f.veiculo_id); return !!v && isLightVehicle(v); };
       const codeOf = (f: Fueling) => fuelAccountCode(f.tipo_combustivel, isLight(f));
-      const conflito = selectedFuelings.find(f => vehById.has(f.veiculo_id) && !isLight(f) && codeOf(f).startsWith("2.1.6."));
+      const conflito = selectedFuelings.find(f => vehById.has(f.veiculo_id) && !isLight(f) && codeOf(f).startsWith("2.1.2."));
       if (conflito) {
         throw new Error(`O abastecimento da placa ${vehById.get(conflito.veiculo_id)?.plate} em ${format(new Date(conflito.data_abastecimento.slice(0, 10) + "T12:00:00"), "dd/MM/yyyy")} é de gasolina/etanol, conta de Frota Utilitários, mas a placa é da frota pesada. Corrija o combustível ou a placa antes de gerar a conta.`);
       }

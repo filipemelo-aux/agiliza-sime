@@ -134,3 +134,4 @@
 - [x] Sugestão de KM por data em despesa/manutenção: média aritmética entre abastecimentos anterior e posterior, leitura exata no mesmo dia, origem e ausência de par explícitas; 16 testes aprovados e tela conferida com dados simulados, sem alterar registros existentes.
 - [x] Reclassificar as despesas antigas para a conta equivalente da frota: 46 de 47 feitas.
 - [x] Gasolina para lavar motor (RSC6E66, R$ 29,40) reclassificada para 2.1.3.05, por escolha do usuário.
+- [x] Renumerar o plano de contas da frota: 2.1.1 Frota Pesada, 2.1.2 Frota Utilitários, 2.1.3 Frota Terceiros, filhas acompanhando; árvore, bloqueio de placa e contas automáticas conferidos. Depende de publicar para o sistema em uso acompanhar os números novos.

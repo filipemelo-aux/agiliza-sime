@@ -13,10 +13,8 @@ export interface ExpenseAccountRuleVehicle {
   vehicle_type?: string | null;
 }
 
-const FROTA_PESADA = "2.1.0";
-const FROTA_UTILITARIOS = "2.1.6";
-/** Grupos de Frota Pesada, usados só quando a listagem não traz as contas pai. */
-const GRUPOS_PESADA = ["2.1.1", "2.1.2", "2.1.3", "2.1.4", "2.1.5"];
+const FROTA_PESADA = "2.1.1";
+const FROTA_UTILITARIOS = "2.1.2";
 
 export function isLightVehicle(vehicle: ExpenseAccountRuleVehicle) {
   return ["utilitario", "passeio"].includes(unitCategory(vehicle));
@@ -41,7 +39,7 @@ export function fleetAccountGroup(
   if (top !== account && !top.conta_pai_id) return null;
   const within = (group: string) => account.codigo === group || account.codigo.startsWith(`${group}.`);
   if (within(FROTA_UTILITARIOS)) return "utilitarios";
-  return GRUPOS_PESADA.some(within) ? "pesada" : null;
+  return within(FROTA_PESADA) ? "pesada" : null;
 }
 
 /** Retorna o motivo do bloqueio ou null quando a conta é compatível com todas as placas. */
@@ -74,5 +72,5 @@ export function expenseAccountVehicleHint(vehicles: ExpenseAccountRuleVehicle[])
 
 /** Conta padrão de serviço de manutenção conforme a frota da placa. */
 export function maintenanceServiceAccountCode(vehicle: ExpenseAccountRuleVehicle | null | undefined) {
-  return vehicle && isLightVehicle(vehicle) ? "2.1.6.02" : "2.1.3.02";
+  return vehicle && isLightVehicle(vehicle) ? "2.1.2.07" : "2.1.1.03.02";
 }

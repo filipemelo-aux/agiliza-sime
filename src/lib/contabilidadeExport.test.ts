@@ -42,10 +42,10 @@ describe("contabilidadeExport", () => {
     expect(splitAccountingContracts([pj, pf])).toEqual({ PJ: [pj], PF: [pf] });
   });
   it("inclui apenas os planos selecionados e permite excluir um plano", () => {
-    expect(includesAccountingAccount("2.1.3.01", ["2.1.3.02"])).toBe(false);
-    expect(includesAccountingAccount("2.1.3.02", ["2.1.3.02"])).toBe(true);
-    expect(includesAccountingAccount("2.1.3.01", null)).toBe(true);
-    expect(includesAccountingAccount("2.1.3.01", [])).toBe(false);
+    expect(includesAccountingAccount("2.1.1.03.01", ["2.1.1.03.02"])).toBe(false);
+    expect(includesAccountingAccount("2.1.1.03.02", ["2.1.1.03.02"])).toBe(true);
+    expect(includesAccountingAccount("2.1.1.03.01", null)).toBe(true);
+    expect(includesAccountingAccount("2.1.1.03.01", [])).toBe(false);
     expect(includesAccountingAccount(null, ["sem_classificacao"])).toBe(true);
   });
   it("identifica a agência apenas por Matriz ou Filial e UF", () => {

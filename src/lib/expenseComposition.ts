@@ -12,8 +12,8 @@ export function expenseCompositionTotal(mode: ExpenseComposition, parts: number,
   if (mode === "misto") return Math.round((parts + service) * 100) / 100;
   return general;
 }
-const PARTS_ACCOUNTS = ["2.1.3.01", "2.1.6.05"];
-const SERVICE_ACCOUNTS = ["2.1.3.02", "2.1.3.03", "2.1.3.04", "2.1.3.05", "2.1.3.06", "2.1.6.02"];
+const PARTS_ACCOUNTS = ["2.1.1.03.01", "2.1.2.06"];
+const SERVICE_ACCOUNTS = ["2.1.1.03.02", "2.1.1.03.03", "2.1.1.03.04", "2.1.1.03.05", "2.1.1.03.06", "2.1.2.07"];
 
 /** A conta contábil define o tipo da despesa: peças, serviço (manutenção) ou geral. */
 export function compositionFromAccountCode(code: string | null | undefined): ExpenseComposition {
