@@ -132,3 +132,5 @@
 - [x] Vincular quitação agrupada dos documentos da frota nos dois locais: cinco documentos da QEJ5A79 pagos e saldo zero conferidos na tela; pagamento direto, agrupado, parcial, estorno e remoção do vínculo testados com registros temporários removidos; 16 testes aprovados, sem duplicar baixa financeira.
 
 - [x] Sugestão de KM por data em despesa/manutenção: média aritmética entre abastecimentos anterior e posterior, leitura exata no mesmo dia, origem e ausência de par explícitas; 16 testes aprovados e tela conferida com dados simulados, sem alterar registros existentes.
+- [x] Reclassificar as despesas antigas para a conta equivalente da frota: 46 de 47 feitas.
+- [ ] Gasolina em placa pesada (RSC6E66, R$ 29,40) sem conta equivalente em Frota Pesada: aguarda o usuário decidir a conta.

@@ -9,7 +9,8 @@ import { toast } from "@/lib/notice";
 import { format } from "date-fns";
 import { formatCurrency } from "@/lib/masks";
 import { getLocalDateISO } from "@/lib/date";
-import { fuelAccountCode, DEFAULT_FUEL_ACCOUNT_CODE } from "@/lib/fuelAccount";
+import { fuelAccountCode } from "@/lib/fuelAccount";
+import { isLightVehicle } from "@/lib/expenseVehicleAccountRules";
 
 interface Fueling {
   id: string;
@@ -51,24 +52,34 @@ export function GeneratePayablesDialog({ open, onOpenChange, selectedFuelings, e
       const fornIds = [...new Set(selectedFuelings.map(f => f.fornecedor_id as string))];
       const { data: forns } = await supabase.from("profiles").select("id, full_name").in("id", fornIds);
       const nomeForn = new Map<string, string>(((forns as any[]) || []).map(p => [p.id, p.full_name]));
-      // Resolve accounts by código (gasolina/etanol => Combustível Apoio, diesel => Diesel, arla => Arla 32)
+      // Conta conforme combustível e frota da placa (pesada ou utilitários)
+      const { data: vehs, error: vehErr } = await supabase.from("vehicles").select("id, plate, unit_category, vehicle_type")
+        .in("id", [...new Set(selectedFuelings.map(f => f.veiculo_id))]);
+      if (vehErr) throw vehErr;
+      const vehById = new Map((vehs || []).map(v => [v.id, v]));
+      const isLight = (f: Fueling) => { const v = vehById.get(f.veiculo_id); return !!v && isLightVehicle(v); };
+      const codeOf = (f: Fueling) => fuelAccountCode(f.tipo_combustivel, isLight(f));
+      const conflito = selectedFuelings.find(f => vehById.has(f.veiculo_id) && !isLight(f) && codeOf(f).startsWith("2.1.6."));
+      if (conflito) {
+        throw new Error(`O abastecimento da placa ${vehById.get(conflito.veiculo_id)?.plate} em ${format(new Date(conflito.data_abastecimento.slice(0, 10) + "T12:00:00"), "dd/MM/yyyy")} é de gasolina/etanol, conta de Frota Utilitários, mas a placa é da frota pesada. Corrija o combustível ou a placa antes de gerar a conta.`);
+      }
       const { data: allAccounts } = await supabase
         .from("chart_of_accounts")
         .select("id, codigo, nome, tipo_operacional")
         .eq("tipo", "despesa")
         .eq("ativo", true);
       const accByCode = new Map<string, any>((allAccounts as any[] || []).map((c: any) => [c.codigo, c]));
-      const resolveAccount = (tipo?: string | null) =>
-        accByCode.get(fuelAccountCode(tipo)) || accByCode.get(DEFAULT_FUEL_ACCOUNT_CODE) || null;
+      const faltando = selectedFuelings.map(codeOf).find(code => !accByCode.has(code));
+      if (faltando) throw new Error(`A conta ${faltando} não está ativa no Plano de Contas. Ative-a antes de gerar a conta a pagar.`);
       const tipoDespesaOf = (acc: any) =>
         acc?.tipo_operacional === "manutencao" ? "manutencao"
           : acc?.tipo_operacional === "combustivel" ? "combustivel" : "outros";
 
       if (groupMode === "single") {
-        // One expense per plano de contas (nunca misturar combustível de apoio com operacional)
+        // One expense per plano de contas (nunca misturar frota pesada com utilitários)
         const groups = new Map<string, Fueling[]>();
         selectedFuelings.forEach(f => {
-          const key = `${fuelAccountCode(f.tipo_combustivel)}|${f.fornecedor_id}`;
+          const key = `${codeOf(f)}|${f.fornecedor_id}`;
           groups.set(key, [...(groups.get(key) || []), f]);
         });
 
@@ -109,7 +120,7 @@ export function GeneratePayablesDialog({ open, onOpenChange, selectedFuelings, e
         // Create one expense per fueling
         for (const f of selectedFuelings) {
           const descricao = `Abastecimento - ${f.posto_combustivel || "Posto"} - ${format(new Date(f.data_abastecimento + "T12:00:00"), "dd/MM/yyyy")}`;
-          const acc = resolveAccount(f.tipo_combustivel);
+          const acc = accByCode.get(codeOf(f));
 
           const { data: expense, error } = await supabase.from("expenses").insert({
             empresa_id: empresaId,

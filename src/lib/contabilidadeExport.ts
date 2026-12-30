@@ -12,7 +12,7 @@ export function isExpenseAccount(tipo: string | null | undefined) {
   return String(tipo ?? "").trim().toLowerCase() === "despesa";
 }
 
-const FUEL_CODES = ["2.1.1.01", "2.1.1.02", "2.1.6.01"];
+const FUEL_CODES = ["2.1.1.01", "2.1.1.02", "2.1.6.01", "2.1.6.07"];
 const MAINTENANCE_CODES = ["2.1.6.02", "2.1.6.05"];
 
 /** Classifies an expense account as Combustível, Manutenção (parts/services) or Genérica by its code. */

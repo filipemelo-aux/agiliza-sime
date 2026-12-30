@@ -547,6 +547,13 @@
       "when": 1797431532404,
       "tag": "0077_sync_grouped_fleet_document_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798637122952,
+      "tag": "0078_fleet_account_vehicle_guard",
+      "breakpoints": true
     }
   ]
 }

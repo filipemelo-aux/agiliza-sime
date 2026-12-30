@@ -6,7 +6,7 @@
  * Exige Cidade/UF e ao menos um contato (CPF/CNPJ, telefone ou e-mail) —
  * nunca salva com os três vazios. Rua, número e bairro são opcionais.
  */
-export const INFORMAL_SUPPLIER_ACCOUNT_CODES = ["2.1.2.03", "2.1.3.05"];
+export const INFORMAL_SUPPLIER_ACCOUNT_CODES = ["2.1.2.03", "2.1.3.05", "2.1.6.06", "2.1.6.10"];
 
 export function isInformalSupplierAccount(code: string | null | undefined): boolean {
   return INFORMAL_SUPPLIER_ACCOUNT_CODES.includes((code || "").trim());

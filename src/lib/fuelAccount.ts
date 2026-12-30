@@ -1,6 +1,6 @@
 // Fonte única de verdade: qual plano de contas cada tipo de combustível utiliza.
-// Gasolina/Etanol => Frota de Apoio (2.1.6.01 Combustível Apoio)
-// Diesel/Diesel S10 => Operacional (2.1.1.01 Diesel)
+// Gasolina/Etanol => Frota Utilitários (2.1.6.01 Gasolina)
+// Diesel/Diesel S10 => Frota Pesada (2.1.1.01 Diesel)
 // Arla 32 => 2.1.1.02 Arla 32
 
 export const FUEL_ACCOUNT_CODE: Record<string, string> = {
@@ -13,6 +13,10 @@ export const FUEL_ACCOUNT_CODE: Record<string, string> = {
 
 export const DEFAULT_FUEL_ACCOUNT_CODE = "2.1.1.01";
 
-export function fuelAccountCode(tipoCombustivel?: string | null): string {
-  return FUEL_ACCOUNT_CODE[(tipoCombustivel || "").toLowerCase()] || DEFAULT_FUEL_ACCOUNT_CODE;
+/** Diesel em utilitário/passeio usa a conta própria de Frota Utilitários. */
+export const LIGHT_DIESEL_ACCOUNT_CODE = "2.1.6.07";
+
+export function fuelAccountCode(tipoCombustivel?: string | null, veiculoLeve = false): string {
+  const code = FUEL_ACCOUNT_CODE[(tipoCombustivel || "").toLowerCase()] || DEFAULT_FUEL_ACCOUNT_CODE;
+  return veiculoLeve && !code.startsWith("2.1.6.") ? LIGHT_DIESEL_ACCOUNT_CODE : code;
 }

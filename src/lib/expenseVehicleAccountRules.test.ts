@@ -1,54 +1,59 @@
 import { describe, expect, it } from "vitest";
 import {
-  expenseAccountVehicleError,
-  expenseAccountVehicleHint,
+  expenseAccountVehicleError, expenseAccountVehicleHint, fleetAccountGroup, maintenanceServiceAccountCode,
   type ExpenseAccountRuleAccount,
 } from "./expenseVehicleAccountRules";
+import { fuelAccountCode } from "./fuelAccount";
 
-const accounts: ExpenseAccountRuleAccount[] = [
-  { id: "utilitarios", codigo: "2.1.6", nome: "Frota Utilitários", conta_pai_id: null },
-  { id: "manutencao-utilitarios", codigo: "2.1.6.02", nome: "Manutenção Utilitários", conta_pai_id: "utilitarios" },
-  { id: "pesada", codigo: "2.1.3", nome: "Manutenção Pesada (Rodocaçamba)", conta_pai_id: null },
-  { id: "mecanica", codigo: "2.1.3.02", nome: "Serviços de Mecânica/Elétrica", conta_pai_id: "pesada" },
-  { id: "fixos", codigo: "2.1.5", nome: "Custos Fixos e Regulatórios", conta_pai_id: null },
-  { id: "ipva", codigo: "2.1.5.01", nome: "IPVA/Licenciamento", conta_pai_id: "fixos" },
-  { id: "diesel", codigo: "2.1.1.01", nome: "Diesel", conta_pai_id: null },
+const acc = (id: string, conta_pai_id: string | null = null): ExpenseAccountRuleAccount => ({ id, codigo: id, nome: id, conta_pai_id });
+const accounts = [
+  acc("2"), acc("2.1", "2"),
+  acc("2.1.0", "2.1"), acc("2.1.6", "2.1"), acc("2.1.7", "2.1"),
+  ...["2.1.1", "2.1.2", "2.1.3", "2.1.4", "2.1.5"].flatMap((g) => [acc(g, "2.1.0"), acc(`${g}.01`, g)]),
+  acc("2.1.6.02", "2.1.6"), acc("2.1.7.01", "2.1.7"),
 ];
-
+const get = (code: string) => accounts.find((a) => a.codigo === code);
 const truck = { plate: "QWE2G70", unit_category: "cavalo" };
+const trailer = { plate: "PTU2D50", unit_category: "semirreboque" };
 const utility = { plate: "SCU4J76", unit_category: "utilitario" };
-const account = (id: string) => accounts.find((item) => item.id === id);
+const car = { plate: "NGI9E49", unit_category: "passeio" };
 
-describe("plano de contas por categoria do veículo", () => {
-  it("não permite Frota Utilitários em despesa de caminhão", () => {
-    expect(expenseAccountVehicleError(account("manutencao-utilitarios"), [truck], accounts))
-      .toBe("Contas de Frota Utilitários não podem ser usadas em despesas de caminhões.");
+describe("plano de contas por frota", () => {
+  it.each(["2.1.1.01", "2.1.2.01", "2.1.3.01", "2.1.4.01", "2.1.5.01"])("bloqueia %s (Frota Pesada) em utilitário e passeio", (code) => {
+    expect(expenseAccountVehicleError(get(code), [utility], accounts)).toContain("SCU4J76 é de utilitário");
+    expect(expenseAccountVehicleError(get(code), [car], accounts)).not.toBeNull();
+    expect(expenseAccountVehicleError(get(code), [truck], accounts)).toBeNull();
   });
 
-  it("não permite Manutenção Pesada em despesa de utilitário", () => {
-    expect(expenseAccountVehicleError(account("mecanica"), [utility], accounts))
-      .toBe("Contas de Manutenção Pesada (Rodocaçamba) não podem ser usadas em despesas de utilitários.");
+  it("bloqueia Frota Utilitários em caminhões e carretas", () => {
+    expect(expenseAccountVehicleError(get("2.1.6.02"), [truck], accounts)).toContain("QWE2G70 é da frota pesada");
+    expect(expenseAccountVehicleError(get("2.1.6.02"), [trailer], accounts)).not.toBeNull();
+    expect(expenseAccountVehicleError(get("2.1.6.02"), [utility], accounts)).toBeNull();
   });
 
-  it("não permite Custos Fixos e Regulatórios em despesa de utilitário", () => {
-    expect(expenseAccountVehicleError(account("ipva"), [utility], accounts))
-      .toBe("Contas de Custos Fixos e Regulatórios não podem ser usadas em despesas de utilitários.");
-  });
-
-  it("reconhece o grupo pelo vínculo hierárquico mesmo com código fora do prefixo", () => {
-    const custom = { id: "custom", codigo: "9.99", nome: "Conta filha", conta_pai_id: "utilitarios" };
-    expect(expenseAccountVehicleError(custom, [truck], [...accounts, custom])).not.toBeNull();
-  });
-
-  it("permite as contas compatíveis e não restringe despesa sem veículo", () => {
-    expect(expenseAccountVehicleError(account("mecanica"), [truck], accounts)).toBeNull();
-    expect(expenseAccountVehicleError(account("manutencao-utilitarios"), [utility], accounts)).toBeNull();
-    expect(expenseAccountVehicleError(account("diesel"), [truck, utility], accounts)).toBeNull();
-    expect(expenseAccountVehicleError(account("ipva"), [], accounts)).toBeNull();
+  it("não restringe contas fora das frotas nem despesa sem placa", () => {
+    expect(expenseAccountVehicleError(get("2.1.7.01"), [truck, utility], accounts)).toBeNull();
+    expect(expenseAccountVehicleError(get("2.1.3.01"), [], accounts)).toBeNull();
   });
 
   it("considera todas as placas do rateio", () => {
-    expect(expenseAccountVehicleError(account("manutencao-utilitarios"), [truck, utility], accounts)).not.toBeNull();
-    expect(expenseAccountVehicleHint([truck, utility])).toContain("todas as placas");
+    expect(expenseAccountVehicleError(get("2.1.3.01"), [truck, utility], accounts)).toContain("SCU4J76");
+    expect(expenseAccountVehicleError(get("2.1.6.02"), [truck, utility], accounts)).toContain("QWE2G70");
+    expect(expenseAccountVehicleHint([truck, utility])).toContain("mistura");
+  });
+
+  it("segue a posição no plano e usa o código só sem as contas pai", () => {
+    const custom = { id: "x", codigo: "9.99", nome: "Filha", conta_pai_id: "2.1.6" };
+    expect(fleetAccountGroup(custom, [...accounts, custom])).toBe("utilitarios");
+    expect(fleetAccountGroup({ id: "y", codigo: "2.1.4.10", nome: "Movida", conta_pai_id: "2.1.7" }, accounts)).toBeNull();
+    expect(fleetAccountGroup({ id: "z", codigo: "2.1.4.10", nome: "Folha", conta_pai_id: "ausente" }, accounts)).toBe("pesada");
+  });
+
+  it("contas automáticas de combustível e manutenção seguem a frota da placa", () => {
+    expect(fuelAccountCode("diesel_s10", true)).toBe("2.1.6.07");
+    expect(fuelAccountCode("gasolina", true)).toBe("2.1.6.01");
+    expect(fuelAccountCode("diesel", false)).toBe("2.1.1.01");
+    expect(maintenanceServiceAccountCode(utility)).toBe("2.1.6.02");
+    expect(maintenanceServiceAccountCode(truck)).toBe("2.1.3.02");
   });
 });

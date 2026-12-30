@@ -7003,6 +7003,7 @@ export type Database = {
         }
         Returns: Json
       }
+      fn_conta_grupo_frota: { Args: { _conta: string }; Returns: string }
       fn_contract_city_from_address: {
         Args: { _addr: string }
         Returns: string
@@ -7045,6 +7046,10 @@ export type Database = {
       fn_stock_prefixo: { Args: { _cat: string }; Returns: string }
       fn_strip_accents: { Args: { _t: string }; Returns: string }
       fn_title_case: { Args: { _t: string }; Returns: string }
+      fn_validar_conta_placa: {
+        Args: { _conta: string; _veiculo: string }
+        Returns: undefined
+      }
       fn_veiculo_documento_criar_despesa: {
         Args: { _doc_id: string }
         Returns: string

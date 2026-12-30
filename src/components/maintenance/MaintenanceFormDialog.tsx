@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { maintenanceServiceAccountCode } from "@/lib/expenseVehicleAccountRules";
 import { useAuth } from "@/contexts/AuthContext";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -141,16 +142,20 @@ export function MaintenanceFormDialog({ open, onOpenChange, onSaved, editId }: P
       // Optionally create expense first
       if (gerarDespesa && !editId) {
         const empresaId = matrizId;
+        const { data: veiculo, error: vehErr } = await supabase.from("vehicles")
+          .select("unit_category, vehicle_type").eq("id", veiculoId).single();
+        if (vehErr) throw vehErr;
+        const contaCodigo = maintenanceServiceAccountCode(veiculo);
         const { data: plano } = await supabase
           .from("chart_of_accounts")
           .select("id")
-          .eq("tipo_operacional", "manutencao")
+          .eq("codigo", contaCodigo)
           .eq("ativo", true)
           .limit(1)
           .maybeSingle();
 
         if (!empresaId) throw new Error("Nenhum estabelecimento ativo encontrado para vincular a despesa.");
-        if (!plano) throw new Error('Plano de contas com tipo operacional "manutencao" não encontrado. Configure-o no Plano de Contas.');
+        if (!plano) throw new Error(`A conta ${contaCodigo} não está ativa no Plano de Contas. Ative-a antes de gerar a conta a pagar.`);
 
         const partsDesc = itensManutencao.length > 0
           ? itensManutencao.map(i => i.descricao).join(", ")

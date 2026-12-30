@@ -41,7 +41,7 @@ import { DuplicateExpenseDialog } from "./DuplicateExpenseDialog";
 import { findDuplicateExpenses, type DuplicateMatch } from "@/lib/expenseDuplicates";
 import { runSingleFlight } from "@/lib/singleFlight";
 import { type ExpenseComposition, expenseCompositionTotal, sumExpenseItems, compositionFromAccountCode } from "@/lib/expenseComposition";
-import { expenseAccountVehicleError, expenseAccountVehicleHint } from "@/lib/expenseVehicleAccountRules";
+import { expenseAccountVehicleError, expenseAccountVehicleHint, maintenanceServiceAccountCode } from "@/lib/expenseVehicleAccountRules";
 
 const CENTRO_CUSTO_OPTIONS = [
   { value: "frota_propria", label: "Frota Própria" },
@@ -2750,7 +2750,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
         initialValues={{
           descricao: "", dataEmissao, dataVencimento,
           favorecidoId, favorecidoNome,
-          planoContasCodigo: "2.1.3.02", veiculoId,
+          planoContasCodigo: maintenanceServiceAccountCode(expenseVehicles[0]), veiculoId,
         }}
         onSaved={async (serviceId) => {
           if (!serviceId) return;

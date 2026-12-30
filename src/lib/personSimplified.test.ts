@@ -67,9 +67,11 @@ describe("validateInformalSupplier", () => {
 });
 
 describe("isInformalSupplierAccount", () => {
-  it("habilita apenas borracharia 2.1.2.03 e lavajato 2.1.3.05", () => {
+  it("habilita apenas borracharia e lavajato da frota pesada e de utilitários", () => {
     expect(isInformalSupplierAccount("2.1.2.03")).toBe(true);
     expect(isInformalSupplierAccount("2.1.3.05")).toBe(true);
+    expect(isInformalSupplierAccount("2.1.6.06")).toBe(true);
+    expect(isInformalSupplierAccount("2.1.6.10")).toBe(true);
     expect(isInformalSupplierAccount("2.1.3.01")).toBe(false);
     expect(isInformalSupplierAccount("2.1.3.02")).toBe(false);
     expect(isInformalSupplierAccount("")).toBe(false);
