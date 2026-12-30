@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -48,6 +48,8 @@ interface PlanoContasComboboxProps {
   onCreated?: (option: PlanoContaOption) => void;
   /** Exibe o caminho das contas pai no valor selecionado (trigger). No dropdown sempre aparece. */
   showParentPathOnSelected?: boolean;
+  /** Exibe só o nome da conta no valor selecionado; código e contas pai ficam na dica ao passar o mouse. */
+  selectedNameOnly?: boolean;
   /** Aplica a mesma restrição às opções recarregadas ou criadas dentro do campo. */
   optionFilter?: (option: PlanoContaOption) => boolean;
 }
@@ -73,10 +75,12 @@ export function PlanoContasCombobox({
   defaultTipo = "despesa",
   onCreated,
   showParentPathOnSelected = true,
+  selectedNameOnly = false,
   optionFilter,
 }: PlanoContasComboboxProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const selectedItemRef = useRef<HTMLDivElement>(null);
   const [extras, setExtras] = useState<PlanoContaOption[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
   const [hierarchy, setHierarchy] = useState<Record<string, { nome: string; codigo: string; conta_pai_id: string | null }>>({});
@@ -182,9 +186,14 @@ export function PlanoContasCombobox({
             className={cn("w-full justify-between font-normal", heightCls)}
           >
             {selected ? (
-              <span className="truncate text-left">
-                <span className="font-mono text-[10px] mr-1 text-muted-foreground">{selected.codigo}</span>
-                {showParentPathOnSelected && parentPathOf(selected) && (
+              <span
+                className="truncate text-left"
+                title={[parentPathOf(selected), `${selected.codigo} ${selected.nome}`].filter(Boolean).join(" › ")}
+              >
+                {!selectedNameOnly && (
+                  <span className="font-mono text-[10px] mr-1 text-muted-foreground">{selected.codigo}</span>
+                )}
+                {!selectedNameOnly && showParentPathOnSelected && parentPathOf(selected) && (
                   <span className="text-muted-foreground">{parentPathOf(selected)} › </span>
                 )}
                 {selected.nome}
@@ -209,9 +218,19 @@ export function PlanoContasCombobox({
           sideOffset={4}
           collisionPadding={12}
           avoidCollisions
+          onOpenAutoFocus={() => {
+            // Reabrir com conta escolhida leva a lista até ela, em vez de voltar ao início.
+            requestAnimationFrame(() => {
+              const item = selectedItemRef.current;
+              const list = item?.closest<HTMLElement>("[cmdk-list]");
+              if (!item || !list) return;
+              const offset = item.getBoundingClientRect().top - list.getBoundingClientRect().top;
+              list.scrollTop += offset - (list.clientHeight - item.offsetHeight) / 2;
+            });
+          }}
         >
 
-          <Command shouldFilter={false}>
+          <Command shouldFilter={false} defaultValue={value || undefined}>
             <div className="relative">
               <CommandInput
                 placeholder="Digite código ou nome..."
@@ -259,6 +278,7 @@ export function PlanoContasCombobox({
                   {filtered.map((o) => (
                     <CommandItem
                       key={o.id}
+                      ref={value === o.id ? selectedItemRef : undefined}
                       value={o.id}
                       onSelect={() => { onChange(o.id); setOpen(false); setSearch(""); }}
                       className={cn(itemTextCls, "items-start")}

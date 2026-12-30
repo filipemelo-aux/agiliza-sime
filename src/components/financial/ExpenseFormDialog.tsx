@@ -1505,6 +1505,7 @@ export function ExpenseFormDialog({ open, onOpenChange, expense, empresaId, char
                   <FolderTree className="h-3 w-3 text-primary" /> Conta Contábil *
                 </Label>
                 <PlanoContasCombobox
+                  selectedNameOnly
                   value={planoContasId}
                   onChange={(id) => {
                     setPlanoContasId(id);
